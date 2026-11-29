@@ -1,0 +1,398 @@
+<!doctype html>
+<!--
+  คู่มือพนักงานฉบับพิมพ์แจก (A4) — แก้ข้อความในไฟล์นี้ แล้วสร้าง PDF ใหม่ได้ 2 วิธี
+  1) เปิดไฟล์นี้ด้วย Chrome/Edge → พิมพ์ (Ctrl+P) → ปลายทาง "บันทึกเป็น PDF" → ขนาด A4 · ระยะขอบ "ค่าเริ่มต้น" · ติ๊ก "กราฟิกพื้นหลัง"
+  2) node docs/print/build-pdf.mjs   (ต้องมี Playwright)
+  ภาพหน้าจออยู่ที่ docs/images/manual/ · ฟอนต์ Sarabun จาก apps/station_app/assets/fonts/
+-->
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>คู่มือพนักงาน — ระบบปั๊มน้ำมัน</title>
+<style>
+  @font-face { font-family: Sarabun; src: url(../../apps/station_app/assets/fonts/Sarabun-Regular.ttf); font-weight: 400; }
+  @font-face { font-family: Sarabun; src: url(../../apps/station_app/assets/fonts/Sarabun-Medium.ttf); font-weight: 500; }
+  @font-face { font-family: Sarabun; src: url(../../apps/station_app/assets/fonts/Sarabun-SemiBold.ttf); font-weight: 600; }
+  @font-face { font-family: Sarabun; src: url(../../apps/station_app/assets/fonts/Sarabun-Bold.ttf); font-weight: 700; }
+
+  @page {
+    size: A4;
+    margin: 13mm 14mm 16mm;
+    @bottom-left { content: "คู่มือพนักงาน · ระบบปั๊มน้ำมัน"; font: 8.5pt Sarabun; color: #666; }
+    @bottom-right { content: "หน้า " counter(page) " / " counter(pages); font: 8.5pt Sarabun; color: #666; }
+  }
+  @page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
+
+  :root { --ink: #111; --muted: #555; --line: #bbb; --soft: #f1f3f6; --accent: #0b4f94; --warn: #9a3d00; }
+  * { box-sizing: border-box; }
+  html { font-family: Sarabun, sans-serif; font-size: 12.5pt; line-height: 1.5; color: var(--ink); background: #fff;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; }
+  /* line-height ต้องพอให้สระ/วรรณยุกต์ด้านบนอยู่ในกล่องบรรทัด ไม่งั้น Chromium วาดเศษหัวข้อไว้ท้ายหน้าก่อน */
+  h1, h2, h3 { line-height: 1.5; margin: 0; }
+  h1 { font-size: 24pt; font-weight: 700; }
+  h2 { font-size: 17pt; font-weight: 700; color: var(--accent); border-bottom: 2px solid var(--accent); padding: 1mm 0 1.5mm; margin: 0 0 4mm; }
+  h3 { font-size: 13.5pt; font-weight: 700; margin: 5mm 0 2mm; }
+  p { margin: 0 0 2.5mm; }
+  b, strong { font-weight: 700; }
+  .ui { font-weight: 600; background: var(--soft); border: 1px solid #c9ced6; border-radius: 1.2mm; padding: 0 1.4mm; white-space: nowrap; }
+  .muted { color: var(--muted); }
+  .page { break-before: page; }
+  .avoid { break-inside: avoid; }
+
+  /* หน้า 1: บัตรขั้นตอน */
+  .card-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid var(--ink); padding-bottom: 2.5mm; margin-bottom: 4mm; }
+  .card-head .sub { font-size: 11pt; color: var(--muted); text-align: right; }
+  .fill { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 8mm; border: 1.5px solid var(--ink); border-radius: 2mm; padding: 3mm 4mm; margin-bottom: 4mm; font-size: 11.5pt; }
+  .fill div { white-space: nowrap; }
+  .fill .blank { display: inline-block; border-bottom: 1px dotted #333; min-width: 38mm; height: 5mm; vertical-align: bottom; }
+  .fill .wide { grid-column: 1 / -1; }
+  .fill .wide .blank { min-width: 120mm; }
+  .phase { font-size: 11pt; font-weight: 700; letter-spacing: .5px; color: #fff; background: var(--ink); display: inline-block; padding: 0.3mm 3mm; border-radius: 1mm; margin: 2.5mm 0 1.5mm; }
+  ol.big { list-style: none; counter-reset: s; padding: 0; margin: 0; }
+  ol.big li { counter-increment: s; position: relative; padding: 1.2mm 0 1.2mm 12mm; font-size: 13pt; line-height: 1.45; border-bottom: 1px solid #ddd; }
+  ol.big li::before { content: counter(s); position: absolute; left: 0; top: 1.4mm; width: 8.5mm; height: 8.5mm; border-radius: 50%; background: var(--ink); color: #fff;
+                      font-weight: 700; font-size: 13pt; text-align: center; line-height: 8.5mm; }
+  ol.big li small { display: block; font-size: 10.5pt; color: var(--muted); }
+  .remember { margin-top: 4mm; border: 2px solid var(--warn); border-radius: 2mm; padding: 2.5mm 4mm; }
+  .remember h3 { margin: 0 0 1mm; color: var(--warn); }
+  .remember ul { margin: 0; padding-left: 5mm; }
+  .remember li { margin: 0.6mm 0; }
+
+  /* เนื้อหา */
+  .split { display: grid; grid-template-columns: 1fr 52mm; gap: 6mm; align-items: start; }
+  .shot { width: 100%; border: 1px solid #999; border-radius: 2mm; display: block; }
+  .shot-wide { width: 76%; margin-left: auto !important; margin-right: auto !important; border: 1px solid #999; border-radius: 1.5mm; display: block; margin: 2mm 0 1mm; }
+  figure { margin: 0; break-inside: avoid; }
+  figcaption { font-size: 9.5pt; color: var(--muted); text-align: center; margin-top: 1mm; }
+  ol.steps { padding-left: 6mm; margin: 0 0 2mm; }
+  ol.steps li { margin: 1.2mm 0; }
+  ul { padding-left: 5mm; margin: 0 0 2mm; }
+  li { margin: 0.8mm 0; }
+  table { width: 100%; border-collapse: collapse; margin: 1.5mm 0 3mm; font-size: 11.5pt; break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 1.4mm 2.2mm; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 700; }
+  .note { border-left: 4px solid var(--accent); background: var(--soft); padding: 2mm 3.5mm; margin: 2mm 0 3mm; font-size: 11.5pt; }
+  .warn { border-left-color: var(--warn); }
+  .tag { display: inline-block; font-size: 10pt; font-weight: 700; padding: 0 2mm; border-radius: 1mm; border: 1px solid; }
+  .tag.red { color: #a40000; border-color: #a40000; }
+  .tag.orange { color: var(--warn); border-color: var(--warn); }
+  .dd { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin-top: 2mm; }
+  .dd > div { border: 1.5px solid var(--line); border-radius: 2mm; padding: 2.5mm 4mm; }
+  .dd h3 { margin: 0 0 1.5mm; }
+  .dd .do h3 { color: #1d6b2a; } .dd .dont h3 { color: #a40000; }
+  .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; margin-top: 8mm; font-size: 11pt; }
+  .sign div { border-top: 1px dotted #333; padding-top: 1.5mm; text-align: center; }
+</style>
+</head>
+<body>
+
+<!-- ======================================================= หน้า 1: บัตรขั้นตอน (ติดไว้ที่ลานจ่าย) -->
+<section>
+  <div class="card-head">
+    <div>
+      <div class="muted" style="font-size:11pt">คู่มือพนักงาน · ระบบปั๊มน้ำมัน</div>
+      <h1>ขั้นตอนปิดกะ</h1>
+    </div>
+    <div class="sub">พิมพ์หน้านี้ติดไว้ที่ลานจ่าย<br>รายละเอียดอยู่หน้าถัดไป</div>
+  </div>
+
+  <div class="fill">
+    <div>ปั๊ม/สาขา <span class="blank"></span></div>
+    <div>รหัสปั๊ม <span class="blank"></span></div>
+    <div class="wide">เปิดในเว็บ https:// <span class="blank"></span></div>
+    <div>ผู้จัดการ <span class="blank"></span></div>
+    <div>โทร <span class="blank"></span></div>
+    <div>ผู้ดูแลระบบ <span class="blank"></span></div>
+    <div>โทร <span class="blank"></span></div>
+  </div>
+
+  <span class="phase">ต้นกะ</span>
+  <ol class="big">
+    <li>เปิดแอป → เมนู <span class="ui">ปิดกะ</span> → <span class="ui">เปิดกะใหม่</span>
+      <small>ถ้ามีกะที่กำลังทำงานอยู่แล้ว ให้แตะกะนั้นแทน</small></li>
+    <li>ทุกหัวจ่าย: ดูเลขมิเตอร์หน้าตู้ → ตรงกับ “ปลายกะก่อนหน้า” แตะ <span class="ui">ใช้ค่าปลายกะก่อนหน้า</span> · ไม่ตรงให้พิมพ์เลขจริง → <span class="ui">ถ่ายรูปมิเตอร์</span> → <span class="ui">บันทึก</span></li>
+  </ol>
+
+  <span class="phase">ระหว่างกะ</span>
+  <ol class="big" style="counter-reset: s 2">
+    <li>ลูกค้าเครดิตเติมน้ำมัน → ขั้น <span class="ui">ขายเชื่อ</span> → <span class="ui">เพิ่มใบสั่ง</span> <b>ทุกใบ</b>
+      <small>ค้นลูกค้าด้วยชื่อหรือทะเบียนรถ · กรอกลิตรหรือบาทตามใบสั่ง · ถ่ายรูปใบสั่ง</small></li>
+    <li>ลูกค้าขอใบกำกับภาษี → เมนู <span class="ui">ใบกำกับภาษี</span> → <span class="ui">ออกใบกำกับภาษี</span></li>
+  </ol>
+
+  <span class="phase">ปลายกะ</span>
+  <ol class="big" style="counter-reset: s 4">
+    <li>ทุกหัวจ่าย: <b>มิเตอร์ปลายกะ</b> + ถ่ายรูป → <span class="ui">บันทึก</span>
+      <small>มีน้ำมันที่ตวงทดสอบแล้วเทกลับถัง → กรอกที่ “น้ำมันทดสอบ/ตวงเทกลับถัง”</small></li>
+    <li>ขั้น <span class="ui">เงินส่ง</span>: นับเงินแยก เงินสด · QR · บัตร · คูปอง · เงินเชื่อ → <span class="ui">บันทึกเงินส่ง</span> → ดูขาด/เกิน</li>
+    <li>ขั้น <span class="ui">สรุป</span>: ต้องไม่มีข้อผิดพลาด <span class="tag red">สีแดง</span> → ใส่หมายเหตุ (ถ้ามี) → <span class="ui">ส่งปิดกะ</span></li>
+    <li>กะสุดท้ายของวัน: เมนู <span class="ui">สต็อกถัง</span> → <span class="ui">วัดถัง</span> ทุกถัง + ถ่ายรูปไม้วัด</li>
+  </ol>
+
+  <div class="remember avoid">
+    <h3>⚠ จำให้ขึ้นใจ</h3>
+    <ul>
+      <li>ก่อนเลิกงาน มุมขวาบนต้องขึ้น <b>“ซิงก์แล้ว”</b> — ถ้ายังขึ้น “รอส่ง” <b>ห้ามออกจากระบบหรือลบแอป</b> (ข้อมูลยังอยู่ในเครื่อง)</li>
+      <li><b>ถ่ายรูปมิเตอร์ทุกครั้ง</b> — เป็นหลักฐานของเราเองเมื่อมีเงินขาด</li>
+      <li>แก้ตัวเลขต้องใส่เหตุผล · <b>ส่งปิดกะแล้วแก้เองไม่ได้</b> ให้แจ้งผู้จัดการ</li>
+      <li>รหัสผ่านเป็นของเราคนเดียว — ห้ามบอกหรือใช้บัญชีของคนอื่น</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ======================================================= 1. เริ่มใช้งาน -->
+<section class="page">
+  <h2>1. เริ่มใช้งาน</h2>
+  <div class="split">
+    <div>
+      <h3 style="margin-top:0">ติดตั้งแอป</h3>
+      <ul>
+        <li><b>มือถือ Android:</b> รับไฟล์แอป (.apk) จากผู้จัดการ → แตะไฟล์ → ถ้าขึ้น “ไม่อนุญาตให้ติดตั้งจากแหล่งนี้” ให้แตะ <span class="ui">การตั้งค่า</span> → เปิด <span class="ui">อนุญาตจากแหล่งนี้</span> → ติดตั้ง</li>
+        <li><b>iPhone / แท็บเล็ต / คอม:</b> เปิดเว็บของปั๊ม (ที่อยู่ในหน้า 1) แล้วเพิ่มไว้ที่หน้าจอโฮม
+          <span class="muted">— Safari: ปุ่มแชร์ → เพิ่มไปยังหน้าจอโฮม · Chrome: เมนู ⋮ → ติดตั้งแอป</span></li>
+      </ul>
+
+      <h3>เข้าสู่ระบบ</h3>
+      <ol class="steps">
+        <li>กรอก <b>รหัสปั๊ม</b> (ภาษาอังกฤษ ไม่ใช่ชื่อปั๊ม) · <b>ชื่อผู้ใช้</b> · <b>รหัสผ่าน</b></li>
+        <li>แตะ <span class="ui">เข้าสู่ระบบ</span> — ครั้งต่อไปเปิดแอปได้เลย แม้ไม่มีเน็ต</li>
+        <li>ถ้าผู้จัดการบอกให้ตั้ง “ที่อยู่เซิร์ฟเวอร์” แตะ <span class="ui">ตั้งค่าเซิร์ฟเวอร์</span> แล้วพิมพ์ตามที่ได้รับ (ลงท้ายด้วย <b>/api/v1</b>)</li>
+        <li>ครั้งแรกให้เปลี่ยนรหัสผ่าน: <span class="ui">ตั้งค่า</span> → <span class="ui">เปลี่ยนรหัสผ่าน</span></li>
+      </ol>
+
+      <h3>เมนูด้านล่างจอ</h3>
+      <table>
+        <tr><th style="width:30%">เมนู</th><th>ใช้ทำอะไร</th></tr>
+        <tr><td><b>ปิดกะ</b></td><td>เปิดกะ จดมิเตอร์ ขายเชื่อ เงินส่ง ส่งปิดกะ</td></tr>
+        <tr><td><b>สต็อกถัง</b></td><td>วัดถัง (ผู้จัดการ: รับน้ำมัน เทียบยอด)</td></tr>
+        <tr><td><b>ใบกำกับภาษี</b></td><td>ออกใบกำกับภาษีให้ลูกค้าที่ขอ</td></tr>
+        <tr><td><b>ตั้งค่า</b></td><td>เปลี่ยนรหัสผ่าน · ออกจากระบบ</td></tr>
+      </table>
+    </div>
+    <figure><img class="shot" src="../images/manual/01-login.png" alt=""><figcaption>หน้าเข้าสู่ระบบ</figcaption></figure>
+  </div>
+
+  <h3>สถานะมุมขวาบน — ไม่มีเน็ตก็ทำงานต่อได้</h3>
+  <p>ทุกอย่างที่บันทึกเก็บในเครื่องก่อน แล้วส่งขึ้นระบบเองเมื่อมีเน็ต ดูสถานะได้ที่มุมขวาบน (แตะเพื่อดูรายการ)</p>
+  <table>
+    <tr><th style="width:28%">มุมขวาบนขึ้นว่า</th><th style="width:34%">หมายความว่า</th><th>ต้องทำ</th></tr>
+    <tr><td>☁ ซิงก์แล้ว</td><td>ข้อมูลขึ้นระบบครบแล้ว</td><td>—</td></tr>
+    <tr><td>รอส่ง 3</td><td>มี 3 รายการกำลังส่ง</td><td>รอสักครู่ หรือแตะแล้วกด <span class="ui">ส่งตอนนี้</span></td></tr>
+    <tr><td>ออฟไลน์ · รอส่ง 3</td><td>ไม่มีเน็ต ข้อมูลอยู่ในเครื่อง</td><td>ทำงานต่อได้ตามปกติ · <b>ห้ามออกจากระบบ/ลบแอป</b></td></tr>
+    <tr><td>⚠ ส่งไม่ผ่าน 1</td><td>ระบบไม่รับบางรายการ</td><td>แตะดูเหตุผล แล้วแจ้งผู้จัดการ</td></tr>
+  </table>
+</section>
+
+<!-- ======================================================= 2. ต้นกะ / ปลายกะ -->
+<section class="page">
+  <h2>2. เปิดกะและจดมิเตอร์</h2>
+  <div class="split">
+    <div>
+      <h3 style="margin-top:0">เปิดกะ</h3>
+      <ol class="steps">
+        <li>เมนู <span class="ui">ปิดกะ</span> → <span class="ui">เปิดกะใหม่</span></li>
+        <li>ตรวจ <b>วันที่</b> และ <b>กะที่</b> → ตกลง</li>
+      </ol>
+      <p class="muted">แอปพาไปทีละหัวจ่าย — แถบด้านบนจอ (1A 1B 2A …) แสดงขั้นที่อยู่ · ขั้นที่ทำครบมีเครื่องหมาย ✓ · แตะ <span class="ui">ถัดไป</span> ด้านล่างเพื่อไปขั้นต่อไป</p>
+
+      <h3>มิเตอร์ต้นกะ (ทุกหัวจ่าย)</h3>
+      <ol class="steps">
+        <li>ตรวจช่อง <b>พนักงานที่รับผิดชอบเงินของหัวนี้</b> ว่าเป็นชื่อเรา</li>
+        <li>ดูเลขมิเตอร์หน้าตู้<br>
+          · ตรงกับ “ปลายกะก่อนหน้า” → แตะ <span class="ui">ใช้ค่าปลายกะก่อนหน้า</span><br>
+          · ไม่ตรง → พิมพ์เลขจริงทั้งหมด (ทศนิยม 3 ตำแหน่ง)</li>
+        <li><span class="ui">ถ่ายรูปมิเตอร์</span> ให้เห็นตัวเลขชัด → <span class="ui">บันทึก</span></li>
+      </ol>
+
+      <h3>มิเตอร์ปลายกะ (ทุกหัวจ่าย)</h3>
+      <ol class="steps">
+        <li>พิมพ์เลขมิเตอร์ปลายกะ → ถ่ายรูป → <span class="ui">บันทึก</span></li>
+        <li>ดูช่อง <b>ลิตรขาย</b> และ <b>ยอดที่ควรได้</b> ด้านล่าง ว่าสมเหตุสมผล</li>
+        <li>มิเตอร์ครบรอบกลับไปเริ่มที่ 0 → ติ๊ก <span class="ui">มิเตอร์วนรอบ</span></li>
+        <li>ตวงน้ำมันทดสอบแล้วเทกลับถัง → เปิด <span class="ui">น้ำมันทดสอบ/ตวงเทกลับถัง</span> กรอกลิตร → บันทึก</li>
+      </ol>
+    </div>
+    <figure><img class="shot" src="../images/manual/02-shift-nozzle.png" alt=""><figcaption>จดมิเตอร์ทีละหัวจ่าย</figcaption></figure>
+  </div>
+
+  <div class="note warn avoid">
+    <b>จดผิด?</b> พิมพ์ตัวเลขใหม่แล้วกดบันทึก — ถ้าตัวเลขเดิมขึ้นระบบไปแล้ว แอปจะถามเหตุผล (เช่น “อ่านเลขผิด”) ระบบเก็บประวัติว่าใครแก้อะไรเมื่อไร
+    ถ้าขึ้นคำเตือน “<b>ต้นกะไม่ตรงกับปลายกะก่อนหน้า</b>” ให้ดูเลขหน้าตู้อีกครั้ง ถ้าเลขหน้าตู้ถูกจริง ให้บอกผู้จัดการ
+  </div>
+</section>
+
+<!-- ======================================================= 3. ระหว่างกะ -->
+<section class="page">
+  <h2>3. ระหว่างกะ: ขายเชื่อ และใบกำกับภาษี</h2>
+  <div class="split">
+    <div>
+      <h3 style="margin-top:0">บันทึกใบสั่งน้ำมัน (ลูกค้าเครดิต)</h3>
+      <p>ลูกค้าเครดิตเซ็นใบสั่งน้ำมันแทนการจ่ายเงิน — <b>ต้องบันทึกทุกใบ</b> เพราะยอดรวมจะไปเทียบกับช่อง “เงินเชื่อ” ตอนส่งเงิน</p>
+      <ol class="steps">
+        <li>ในกะ ไปที่ขั้น <span class="ui">ขายเชื่อ</span> → <span class="ui">เพิ่มใบสั่ง</span></li>
+        <li>ค้นลูกค้า: พิมพ์ชื่อ รหัส หรือ<b>ทะเบียนรถ</b> → แตะชื่อที่ขึ้นมา (ค้นด้วยทะเบียน แอปเลือกรถให้)</li>
+        <li>เลือก <b>ชนิดน้ำมัน</b> → เลือก <span class="ui">กรอกลิตร</span> หรือ <span class="ui">กรอกบาท</span> ตามที่เขียนในใบสั่ง → พิมพ์จำนวน</li>
+        <li>ตรวจยอดในกรอบสีฟ้า (ลิตร × ราคา = บาท)</li>
+        <li>กรอก <b>เลขที่ใบสั่ง</b> · เลขไมล์ (ถ้ามี) → <span class="ui">ถ่ายรูปใบสั่ง</span> → <span class="ui">บันทึก</span></li>
+      </ol>
+      <div class="note">
+        แอปเตือน “<b>เกินวงเงิน</b>” หรือ “<b>ถูกระงับเครดิต</b>” → <b>โทรถามผู้จัดการก่อนเติม</b> · ถ้าเติมไปแล้วให้บันทึกตามจริง ระบบจะแจ้งเจ้าของเอง
+      </div>
+      <p>แก้หรือยกเลิกใบสั่ง: แตะใบนั้น → แก้แล้วบันทึก หรือ <span class="ui">ยกเลิกใบนี้</span> (ต้องใส่เหตุผล) · ใบที่ขึ้นว่า “วางบิลแล้ว” แก้ไม่ได้</p>
+    </div>
+    <figure><img class="shot" src="../images/manual/03-shift-credit.png" alt=""><figcaption>ขั้นขายเชื่อ</figcaption></figure>
+  </div>
+
+  <h3>ออกใบกำกับภาษี (ลูกค้าจ่ายเงินสด แล้วขอใบกำกับ)</h3>
+  <ol class="steps">
+    <li>เมนู <span class="ui">ใบกำกับภาษี</span> → <span class="ui">ออกใบกำกับภาษี</span></li>
+    <li>เลือกแบบ
+      <table style="margin-top:1.5mm">
+        <tr><th style="width:30%">แบบ</th><th>ใช้เมื่อ</th><th style="width:36%">ต้องมี</th></tr>
+        <tr><td><b>เต็มรูป</b> (มีชื่อผู้ซื้อ)</td><td>บริษัท/ร้านค้าขอเพื่อเอาไปลงบัญชี</td><td>ชื่อ <b>ที่อยู่</b> เลขผู้เสียภาษี 13 หลัก และสาขาของผู้ซื้อ</td></tr>
+        <tr><td><b>อย่างย่อ</b></td><td>ลูกค้าทั่วไปขอใบเสร็จ</td><td>ยอดเงินอย่างเดียว</td></tr>
+      </table>
+    </li>
+    <li>เต็มรูป: ค้นลูกค้าในระบบ หรือ <span class="ui">เพิ่มลูกค้าใหม่</span> / <span class="ui">กรอกเอง</span> — ขอนามบัตรหรือเอกสารบริษัทเพื่อลอกให้ถูก</li>
+    <li>เลือกน้ำมัน → พิมพ์ <b>บาท</b> (หรือแตะไอคอนเพื่อกรอกลิตร) · ทะเบียนรถ (ถ้ามี) → ตรวจยอดรวม → <span class="ui">ออกเอกสาร</span></li>
+    <li><span class="ui">พิมพ์ / PDF</span> → พิมพ์ให้ลูกค้า (ถ้าไม่มีหน้าต่างขึ้น ให้แตะ <span class="ui">เปิดหน้าพิมพ์</span>)</li>
+  </ol>
+  <div class="note warn avoid">ออกเลขที่แล้ว<b>ลบไม่ได้</b> — ถ้ากรอกผิดให้แจ้งผู้จัดการยกเลิก แล้วออกใบใหม่ · ใบกำกับภาษีต้องต่อเน็ตตอนออก</div>
+</section>
+
+<!-- ======================================================= 4. เงินส่ง / สรุป / วัดถัง -->
+<section class="page">
+  <h2>4. ส่งเงิน ส่งปิดกะ และวัดถัง</h2>
+  <div class="split">
+    <div>
+      <h3 style="margin-top:0">เงินส่ง</h3>
+      <ol class="steps">
+        <li>นับเงินแยกตามช่องทาง กรอกเป็นบาท: <b>เงินสด · QR พร้อมเพย์ · บัตร · คูปอง · เงินเชื่อ</b></li>
+        <li>มีใบสั่งน้ำมัน → แตะ <span class="ui">ใช้ยอดใบสั่งน้ำมัน … เป็นเงินเชื่อ</span> (ไม่ต้องรวมเอง)</li>
+        <li><span class="ui">บันทึกเงินส่ง</span> → ดูบรรทัดล่าง: <b>ครบ</b> · <b>ขาด</b> · <b>เกิน</b> เทียบกับยอดที่ควรได้จากหัวจ่ายที่เรารับผิดชอบ</li>
+        <li>ขาด/เกิน → นับเงินอีกรอบ ตรวจว่ากรอกช่องถูก ตรวจเลขมิเตอร์ปลายกะ</li>
+      </ol>
+
+      <h3>สรุปและส่งปิดกะ</h3>
+      <ul>
+        <li><span class="tag red">ข้อผิดพลาด</span> (สีแดง) เช่น ยังไม่จดมิเตอร์บางหัว · ปลายกะน้อยกว่าต้นกะ → <b>ต้องแก้ก่อน</b> ปุ่มส่งปิดกะจึงจะกดได้</li>
+        <li><span class="tag orange">คำเตือน</span> (สีส้ม) เช่น ไม่มีรูปมิเตอร์ · เงินขาด → ส่งได้ แต่ผู้จัดการจะตรวจ · เขียนอธิบายในหมายเหตุ</li>
+        <li>แตะ <span class="ui">ส่งปิดกะ</span> → ยืนยัน — หลังส่ง <b>เราแก้เองไม่ได้แล้ว</b> สถานะเป็น “รอยืนยัน” จนผู้จัดการตรวจ</li>
+      </ul>
+    </div>
+    <figure><img class="shot" src="../images/manual/04-shift-money.png" alt=""><figcaption>เงินส่งแยกตามพนักงาน</figcaption></figure>
+  </div>
+
+  <h3>วัดถัง (หลังกะสุดท้ายของวัน)</h3>
+  <ol class="steps">
+    <li>เมนู <span class="ui">สต็อกถัง</span> → แท็บ <span class="ui">ถังน้ำมัน</span> → ที่ถังที่จะวัด แตะ <span class="ui">วัดถัง</span></li>
+    <li>กรอก <b>ระดับน้ำมัน (มม.)</b> จากไม้วัด และ <b>ระดับน้ำก้นถัง</b> (ถ้ามี) — แอปแปลงเป็นลิตรให้</li>
+    <li><span class="ui">ถ่ายรูปไม้วัด</span> → <span class="ui">บันทึก</span> → ทำให้ครบทุกถัง</li>
+  </ol>
+
+
+</section>
+
+<!-- ======================================================= 5. ปัญหาที่เจอบ่อย -->
+<section class="page">
+  <h2>5. ปัญหาที่เจอบ่อย และข้อควรปฏิบัติ</h2>
+  <h3 style="margin-top:0">ปัญหาที่เจอบ่อย</h3>
+  <table>
+    <tr><th style="width:38%">อาการ</th><th>ทำอย่างไร</th></tr>
+    <tr><td>เข้าสู่ระบบไม่ได้</td><td>ตรวจรหัสปั๊ม (ภาษาอังกฤษ) · ผิดเกิน 10 ครั้งต้องรอ 15 นาที · ลืมรหัสผ่าน → ให้ผู้จัดการตั้งใหม่</td></tr>
+    <tr><td>ขึ้น “รอส่ง” นาน</td><td>เน็ตไม่ดี — ทำงานต่อได้ ข้อมูลไม่หาย อย่าออกจากระบบ</td></tr>
+    <tr><td>ขึ้น “ส่งไม่ผ่าน”</td><td>แตะดูเหตุผล → แจ้งผู้จัดการ (เช่น กะถูกยืนยันไปแล้ว)</td></tr>
+    <tr><td>กดส่งปิดกะไม่ได้</td><td>ดูข้อผิดพลาดสีแดงในขั้นสรุป แก้ให้หมด</td></tr>
+    <tr><td>ปลายกะน้อยกว่าต้นกะ</td><td>ตรวจเลขอีกครั้ง · ถ้ามิเตอร์ครบรอบให้ติ๊ก “มิเตอร์วนรอบ”</td></tr>
+    <tr><td>ไม่เห็นขั้น “ขายเชื่อ” / ไม่เจอชื่อลูกค้า</td><td>ต่อเน็ตแล้วเปิดกะใหม่อีกครั้งเพื่อโหลดรายชื่อ · ลูกค้าใหม่ให้ผู้จัดการเพิ่มก่อน</td></tr>
+    <tr><td>เตือน “ช่องเงินเชื่อไม่ตรงกับใบสั่งน้ำมัน”</td><td>ใบสั่งไม่ครบ หรือกรอกช่องเงินเชื่อผิด — ตรวจขั้นขายเชื่อ</td></tr>
+  </table>
+
+  <div class="dd avoid">
+    <div class="do">
+      <h3>✓ ควรทำ</h3>
+      <ul>
+        <li>ชาร์จมือถือให้พอทั้งกะ</li>
+        <li>ถ่ายรูปมิเตอร์ให้เห็นตัวเลขชัด ไม่เบลอ ไม่มีแสงสะท้อน</li>
+        <li>บันทึกใบสั่งน้ำมันทันทีที่ลูกค้าเติม ไม่รอปลายกะ</li>
+        <li>ตรวจว่าชื่อเราอยู่ในหัวจ่ายที่เรารับผิดชอบจริง</li>
+        <li>เงินขาด/เกิน เขียนเหตุผลในหมายเหตุตอนส่งปิดกะ</li>
+        <li>ก่อนเลิกงานดูให้มุมขวาบนขึ้น “ซิงก์แล้ว”</li>
+      </ul>
+    </div>
+    <div class="dont">
+      <h3>✗ ห้ามทำ</h3>
+      <ul>
+        <li>ใช้บัญชีของคนอื่น หรือบอกรหัสผ่านของเรา</li>
+        <li>ออกจากระบบ ลบแอป หรือล้างข้อมูลเบราว์เซอร์ ขณะที่ยังมี “รอส่ง”</li>
+        <li>แก้ตัวเลขเพื่อให้เงินตรง — ขาดก็บันทึกตามจริง</li>
+        <li>ออกใบกำกับภาษียอดที่ไม่ได้ขายจริง หรือเขียนชื่อผู้ซื้อตามที่ไม่มีหลักฐาน</li>
+        <li>จดเลขมิเตอร์ไว้ในกระดาษแล้วค่อยกรอกทีหลัง — กรอกในแอปที่หน้าตู้เลย</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="note avoid" style="margin-top:5mm">
+    <b>ติดต่อใคร?</b> ปัญหาเรื่องกะ เงิน ลูกค้าเครดิต รหัสผ่าน → <b>ผู้จัดการ</b> · แอปเปิดไม่ได้ทั้งปั๊ม หรือระบบช้าผิดปกติ → <b>ผู้ดูแลระบบ</b> (เบอร์โทรอยู่หน้า 1)
+  </div>
+</section>
+
+<!-- ======================================================= 6. ผู้จัดการ -->
+<section class="page">
+  <h2>6. สำหรับผู้จัดการ</h2>
+
+  <h3 style="margin-top:0">ตรวจและยืนยันกะ (ทุกกะ)</h3>
+  <ol class="steps">
+    <li>เมนู <span class="ui">ปิดกะ</span> → กะที่ขึ้น <b>รอยืนยัน</b> → ขั้น <span class="ui">สรุป</span></li>
+    <li>ดูยอดตามชนิดน้ำมัน · เงินส่งรายคน · <b>สิ่งที่ต้องตรวจ</b> ทีละข้อ (แตะหัวจ่ายทางซ้ายเพื่อดูรูปมิเตอร์)</li>
+    <li>ติ๊ก <span class="ui">ตรวจคำเตือน … รายการแล้ว</span> → เขียน <b>หมายเหตุการตรวจ</b> (เช่น “สมชายเงินขาด 200 หักเงินเดือน”) → <span class="ui">ยืนยันกะ</span></li>
+    <li>ตัวเลขผิด: แก้ในกะที่รอยืนยันได้เลยพร้อมเหตุผล · กะที่ยืนยันแล้ว → <span class="ui">เปิดกะกลับมาแก้ไข</span> (ต้องมีเหตุผล)</li>
+  </ol>
+  <figure><img class="shot-wide" src="../images/manual/05-shift-summary.png" alt=""><figcaption>สรุปกะ — รายการซ้าย รายละเอียดขวา (แท็บเล็ต/คอม)</figcaption></figure>
+
+  <table>
+    <tr><th style="width:36%">คำเตือนที่เจอบ่อย</th><th>ควรตรวจ</th></tr>
+    <tr><td>ไม่มีรูปมิเตอร์</td><td>เตือนพนักงานให้ถ่ายทุกครั้ง</td></tr>
+    <tr><td>ต้นกะไม่ตรงกับปลายกะก่อนหน้า</td><td>เทียบรูปของสองกะ — มีคนจดผิด หรือมีการจ่ายน้ำมันนอกกะ</td></tr>
+    <tr><td>เงินขาด / เงินเกิน</td><td>นับเงินซ้ำ ตรวจช่องที่กรอก ตรวจสลิป QR/บัตร</td></tr>
+    <tr><td>ช่องเงินเชื่อไม่ตรงกับใบสั่งน้ำมัน</td><td>ใบสั่งตกหล่น หรือบันทึกซ้ำ</td></tr>
+    <tr><td>เปลี่ยนราคาระหว่างกะ</td><td>กะนี้ใช้ราคาตอนเปิดกะ — ตรวจว่ายอดถูกต้อง</td></tr>
+  </table>
+
+</section>
+
+<section class="page">
+  <h2>6. สำหรับผู้จัดการ (ต่อ)</h2>
+  <table>
+    <tr><th style="width:28%">งาน</th><th>ทำที่</th></tr>
+    <tr><td><b>รับน้ำมันจากรถส่ง</b></td><td><span class="ui">สต็อกถัง</span> → แท็บ <span class="ui">รับน้ำมัน</span> → <span class="ui">+ รับ</span> → ถัง · ลิตรตามใบส่ง · <b>วัดก่อนรับ / วัดหลังรับ</b> · เลขที่ใบส่งของ · ผู้ส่ง/คลัง · ถ่ายรูปใบส่ง</td></tr>
+    <tr><td><b>เทียบยอดถัง</b></td><td><span class="ui">สต็อกถัง</span> → แท็บ <span class="ui">เทียบยอด</span> — ยอดตามบัญชีกับที่วัดจริงรายวัน (ต้องวัดถังอย่างน้อย 2 วัน)</td></tr>
+    <tr><td><b>ประกาศราคาใหม่</b></td><td><span class="ui">ตั้งค่า</span> → <span class="ui">ราคาน้ำมัน</span> → ประกาศราคาใหม่ (ตั้งเวลาล่วงหน้าได้)</td></tr>
+    <tr><td><b>ลูกค้าเครดิต</b></td><td><span class="ui">ลูกค้า·บิล</span> → <span class="ui">เพิ่มลูกค้า</span> → เปิด “ลูกค้าเครดิต” ตั้งวงเงินและจำนวนวัน → เพิ่มทะเบียนรถ</td></tr>
+    <tr><td><b>วางบิล</b></td><td><span class="ui">ลูกค้า·บิล</span> → แท็บ <span class="ui">ลูกหนี้</span> → แตะลูกค้า → เลือกใบสั่ง (หรือ <span class="ui">เลือกทั้งหมด</span>) → <span class="ui">วางบิล</span> → <span class="ui">พิมพ์ / PDF</span> 2 ฉบับ (ต้นฉบับให้ลูกค้า · สำเนาเก็บ)</td></tr>
+    <tr><td><b>รับชำระ</b></td><td>หน้าลูกค้า → <span class="ui">รับชำระ</span> → เลือกใบแจ้งหนี้ · ยอด · ช่องทาง · เลขอ้างอิง → <span class="ui">บันทึกและออกใบเสร็จ</span> → พิมพ์ใบเสร็จ</td></tr>
+    <tr><td><b>ยกเลิกเอกสาร</b></td><td>แตะเอกสาร → <span class="ui">ยกเลิกเอกสาร</span> + เหตุผล (เลขที่เดิมยังอยู่ในรายงาน ยอดเป็น 0) · ใบแจ้งหนี้ที่รับเงินแล้วต้องยกเลิกใบเสร็จก่อน</td></tr>
+    <tr><td><b>พนักงานใหม่ / ลืมรหัสผ่าน</b></td><td><span class="ui">ตั้งค่า</span> → <span class="ui">ผู้ใช้และสิทธิ์</span> → เพิ่ม หรือแตะชื่อ → <b>รหัสผ่านใหม่</b> (ใช้ PIN 4 หลักได้) · พนักงานลาออก → ปิดใช้งาน</td></tr>
+  </table>
+  <div class="avoid">
+  <h3>งานประจำ</h3>
+  <table>
+    <tr><th style="width:18%">เมื่อไร</th><th>งาน</th></tr>
+    <tr><td>ทุกกะ</td><td>ตรวจคำเตือน → ยืนยันกะ</td></tr>
+    <tr><td>ทุกวัน</td><td>ให้พนักงานวัดถังครบทุกถัง · บันทึกรับน้ำมันทุกเที่ยว · ดู <b>ต้องดูตอนนี้</b> ในหน้าภาพรวม</td></tr>
+    <tr><td>ทุกสัปดาห์</td><td>ดูเทียบยอดถัง · ติดตามลูกหนี้เกินกำหนด</td></tr>
+    <tr><td>รอบวางบิล</td><td>วางบิลลูกค้าเครดิต · รับชำระและออกใบเสร็จ</td></tr>
+  </table>
+  </div>
+
+
+
+  <div class="sign">
+    <div>พนักงานรับทราบ (ลงชื่อ / วันที่)</div>
+    <div>ผู้จัดการ (ลงชื่อ / วันที่)</div>
+  </div>
+</section>
+
+</body>
+</html>
