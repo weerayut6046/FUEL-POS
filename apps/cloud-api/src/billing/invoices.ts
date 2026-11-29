@@ -253,9 +253,10 @@ export class InvoicesService {
       }
 
       // รายการสินค้า
-      const fuels = new Map(
-        (await many<{ id: string; name: string }>(tx, 'SELECT id, name FROM fuel_types')).map((f) => [f.id, f.name]),
-      );
+      const fuelRows = await many<{ id: string; name: string }>(tx, 'SELECT id, name FROM fuel_types ORDER BY sort_order, code');
+      const fuels = new Map(fuelRows.map((f) => [f.id, f.name]));
+      // ลำดับบรรทัดในเอกสาร = ลำดับชนิดน้ำมันในตั้งค่า (เหมือนป้ายราคา) แล้วตามราคา — ไม่ขึ้นกับลำดับที่ฐานข้อมูลคืนมา
+      const fuelRank = new Map(fuelRows.map((f, i) => [f.id, i]));
       const lines: { fuelTypeId: string | null; description: string; milli: number; price: number; amount: number }[] = [];
       let sourceRoots: string[] = [];
       let dueDate: string | null = null;
@@ -271,7 +272,7 @@ export class InvoicesService {
           `SELECT c.id, c.root_id, c.customer_id, c.voided, c.fuel_type_id, c.litres, c.price_satang, c.amount_satang, c.plate,
                   NOT EXISTS (SELECT 1 FROM credit_sales s WHERE s.supersedes_id = c.id) AS is_current,
                   EXISTS (SELECT 1 FROM tax_invoice_sources t WHERE t.credit_sale_root_id = c.root_id AND NOT t.released) AS invoiced
-           FROM credit_sales c WHERE c.id = ANY($1::uuid[])`,
+           FROM credit_sales c WHERE c.id = ANY($1::uuid[]) ORDER BY c.recorded_at, c.id`,
           [input.creditSaleIds],
         );
         if (sales.length !== new Set(input.creditSaleIds).size) throw notFound('ใบสั่งน้ำมันบางใบ');
@@ -289,7 +290,10 @@ export class InvoicesService {
           g.amount += s.amount_satang;
           group.set(key, g);
         }
-        for (const g of group.values()) lines.push({ ...g, description: fuels.get(g.fuelTypeId) ?? 'น้ำมันเชื้อเพลิง' });
+        const groups = [...group.values()].sort(
+          (a, b) => (fuelRank.get(a.fuelTypeId) ?? 0) - (fuelRank.get(b.fuelTypeId) ?? 0) || a.price - b.price,
+        );
+        for (const g of groups) lines.push({ ...g, description: fuels.get(g.fuelTypeId) ?? 'น้ำมันเชื้อเพลิง' });
         sourceRoots = sales.map((s) => s.root_id);
         dueDate = (await one<{ d: string }>(tx, 'SELECT ($1::date + $2::int)::date AS d', [issueDate, customer.credit_days])).d;
         const plates = [...new Set(sales.map((s) => s.plate).filter(Boolean))];
