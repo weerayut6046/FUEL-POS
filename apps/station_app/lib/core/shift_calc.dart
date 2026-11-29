@@ -111,6 +111,7 @@ ShiftCalc computeShift(
   List<({String attendantId, String method, int amountSatang})> collections, {
   required int cashAlertSatang,
   required Map<String, String> names,
+  Map<String, int> creditSlips = const {},
 }) {
   final issues = <Issue>[];
   final results = <LineResult>[];
@@ -203,6 +204,22 @@ ShiftCalc computeShift(
         '${name(a.attendantId)}: เงิน${a.diffSatang < 0 ? 'ขาด' : 'เกิน'} ${fmtBaht(a.diffSatang.abs())} บาท',
         attendantId: a.attendantId,
       ));
+    }
+  }
+  // มีใบสั่งน้ำมันในกะ → ช่องเงินเชื่อของแต่ละคนต้องตรงกับผลรวมใบสั่ง
+  if (creditSlips.isNotEmpty) {
+    final ids = {...creditSlips.keys, ...byAtt.keys.whereType<String>()};
+    for (final id in ids) {
+      final slips = creditSlips[id] ?? 0;
+      final credit = byAtt[id]?.collected['credit'] ?? 0;
+      if (slips != credit) {
+        issues.add(Issue(
+          'CREDIT_SLIPS_MISMATCH',
+          Severity.warning,
+          '${name(id)}: ช่องเงินเชื่อ ${fmtBaht(credit)} บาท ไม่ตรงกับใบสั่งน้ำมันรวม ${fmtBaht(slips)} บาท',
+          attendantId: id,
+        ));
+      }
     }
   }
   issues.sort((a, b) => a.severity.index.compareTo(b.severity.index));

@@ -87,5 +87,35 @@ void main() {
       final calc = computeShift([line('n', '1A', 1000000, 1100000, 3000, 'a', prev: 999000)], const [], cashAlertSatang: 10000, names: const {});
       expect(calc.issues.any((i) => i.code == 'OPEN_MISMATCH_PREV' && i.severity == Severity.warning), isTrue);
     });
+
+    test('ช่องเงินเชื่อต้องตรงกับใบสั่งน้ำมันรวมของแต่ละคน', () {
+      final lines = [line('n', '1A', 1000000, 1100000, 3000, 'a')];
+      // ยอดควรได้ 3,000.00 บาท: เงินสด 2,000 + เงินเชื่อ 1,000
+      final ok = computeShift(
+        lines,
+        const [(attendantId: 'a', method: 'cash', amountSatang: 200000), (attendantId: 'a', method: 'credit', amountSatang: 100000)],
+        cashAlertSatang: 10000,
+        names: const {'a': 'สมชาย'},
+        creditSlips: const {'a': 100000},
+      );
+      expect(ok.issues.where((i) => i.code == 'CREDIT_SLIPS_MISMATCH'), isEmpty);
+      expect(ok.diffSatang, 0);
+
+      final bad = computeShift(
+        lines,
+        const [(attendantId: 'a', method: 'cash', amountSatang: 200000), (attendantId: 'a', method: 'credit', amountSatang: 100000)],
+        cashAlertSatang: 10000,
+        names: const {'a': 'สมชาย'},
+        creditSlips: const {'a': 90000},
+      );
+      final i = bad.issues.singleWhere((i) => i.code == 'CREDIT_SLIPS_MISMATCH');
+      expect(i.severity, Severity.warning);
+      expect(i.attendantId, 'a');
+      expect(i.message, contains('900.00'));
+
+      // ไม่มีใบสั่งเลย → ไม่ตรวจ (ปั๊มที่ไม่ใช้ระบบเครดิต)
+      final none = computeShift(lines, const [(attendantId: 'a', method: 'credit', amountSatang: 300000)], cashAlertSatang: 10000, names: const {});
+      expect(none.issues.where((i) => i.code == 'CREDIT_SLIPS_MISMATCH'), isEmpty);
+    });
   });
 }

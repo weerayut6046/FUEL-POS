@@ -28,6 +28,9 @@ class HomeShell extends ConsumerWidget {
       if (session.isManager) const _Dest('/dashboard', 'ภาพรวม', Icons.insights_outlined, Icons.insights),
       const _Dest('/shifts', 'ปิดกะ', Icons.receipt_long_outlined, Icons.receipt_long),
       const _Dest('/stock', 'สต็อกถัง', Icons.propane_tank_outlined, Icons.propane_tank),
+      session.isManager
+          ? const _Dest('/billing', 'ลูกค้า·บิล', Icons.request_quote_outlined, Icons.request_quote)
+          : const _Dest('/billing', 'ใบกำกับภาษี', Icons.request_quote_outlined, Icons.request_quote),
       const _Dest('/settings', 'ตั้งค่า', Icons.settings_outlined, Icons.settings),
     ];
     // หน้ารายงานผลการใช้ระบบอยู่ใต้เมนูภาพรวม

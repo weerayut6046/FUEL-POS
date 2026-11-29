@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/session.dart';
 import 'features/auth/login_screen.dart';
+import 'features/billing/billing_screen.dart';
+import 'features/billing/customer_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
 import 'features/home/home_shell.dart';
 import 'features/pilot/pilot_screen.dart';
@@ -58,6 +60,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/shifts', builder: (_, _) => const ShiftListScreen()),
           GoRoute(path: '/shifts/:id', builder: (_, st) => ShiftScreen(shiftId: st.pathParameters['id']!)),
           GoRoute(path: '/stock', builder: (_, _) => const StockScreen()),
+          GoRoute(path: '/billing', builder: (_, _) => const BillingScreen()),
+          GoRoute(path: '/billing/customers/:id', builder: (_, st) => CustomerScreen(customerId: st.pathParameters['id']!)),
           GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
           GoRoute(path: '/sync', builder: (_, _) => const SyncScreen()),
         ],

@@ -79,6 +79,83 @@ class CollectionModel {
   final bool pending;
 }
 
+/// ใบสั่งน้ำมันเงินเชื่อ (หัวสายปัจจุบัน) ที่บันทึกในกะ
+class CreditSlipModel {
+  CreditSlipModel({
+    required this.id,
+    required this.rootId,
+    required this.customerId,
+    required this.customerName,
+    required this.attendantId,
+    required this.fuelTypeId,
+    required this.milli,
+    required this.amountSatang,
+    this.vehicleId,
+    this.plate,
+    this.slipNo,
+    this.odometer,
+    this.photoId,
+    this.overLimit = false,
+    this.voided = false,
+    this.invoiced = false,
+    this.pending = false,
+    this.byName,
+  });
+
+  final String id;
+  final String rootId;
+  final String customerId;
+  final String customerName;
+  final String attendantId;
+  final String fuelTypeId;
+  final int milli;
+  final int amountSatang;
+  final String? vehicleId;
+  final String? plate;
+  final String? slipNo;
+  final int? odometer;
+  final String? photoId;
+  final bool overLimit;
+  final bool voided;
+  final bool invoiced;
+  final bool pending;
+  final String? byName;
+}
+
+/// ลูกค้าเครดิตที่เก็บไว้ในเครื่องสำหรับเลือกตอนขายเชื่อ (ใช้ได้แม้ออฟไลน์)
+class CreditCustomer {
+  const CreditCustomer({
+    required this.id,
+    required this.code,
+    required this.name,
+    required this.onHold,
+    required this.creditLimitSatang,
+    required this.availableSatang,
+    required this.vehicles,
+  });
+
+  final String id;
+  final String code;
+  final String name;
+  final bool onHold;
+  final int? creditLimitSatang;
+  final int? availableSatang;
+  final List<({String id, String plate, String? province})> vehicles;
+
+  factory CreditCustomer.fromJson(Map<String, dynamic> j) => CreditCustomer(
+        id: j['id'] as String,
+        code: j['code'] as String,
+        name: j['name'] as String,
+        onHold: j['onHold'] as bool? ?? false,
+        creditLimitSatang: j['creditLimitSatang'] as int?,
+        availableSatang: j['availableSatang'] as int?,
+        vehicles: [
+          for (final v in (j['vehicles'] as List? ?? const []))
+            (id: v['id'] as String, plate: v['plate'] as String, province: v['province'] as String?),
+        ],
+      );
+}
+
 class Staff {
   const Staff(this.id, this.name, this.role);
   final String id;
@@ -102,6 +179,8 @@ class ShiftModel {
     required this.status,
     required this.nozzles,
     required this.collections,
+    this.creditSlips = const [],
+    this.creditCustomers = const [],
     required this.staff,
     required this.fuels,
     required this.cashAlertSatang,
@@ -128,6 +207,8 @@ class ShiftModel {
   final String status;
   final List<NozzleModel> nozzles;
   final List<CollectionModel> collections;
+  final List<CreditSlipModel> creditSlips;
+  final List<CreditCustomer> creditCustomers;
   final List<Staff> staff;
   final Map<String, FuelInfo> fuels;
   final int cashAlertSatang;
@@ -163,6 +244,21 @@ class ShiftModel {
     return ids.toList();
   }
 
+  /// ใบสั่งน้ำมันที่ยังมีผล (ไม่รวมที่ยกเลิก)
+  List<CreditSlipModel> get activeSlips => creditSlips.where((c) => !c.voided).toList();
+
+  /// ผลรวมใบสั่งน้ำมันแยกตามพนักงาน — เทียบกับช่อง "เงินเชื่อ"
+  Map<String, int> get creditSlipTotals {
+    final out = <String, int>{};
+    for (final c in activeSlips) {
+      out[c.attendantId] = (out[c.attendantId] ?? 0) + c.amountSatang;
+    }
+    return out;
+  }
+
+  /// ราคาที่ตรึงในกะของน้ำมันแต่ละชนิด
+  Map<String, int> get fuelPrices => {for (final n in nozzles) n.fuelTypeId: n.priceSatang};
+
   CollectionModel? collection(String attendantId, String method) =>
       collections.where((c) => c.attendantId == attendantId && c.method == method).firstOrNull;
 
@@ -189,6 +285,7 @@ class ShiftModel {
         [for (final c in collections) (attendantId: c.attendantId, method: c.method, amountSatang: c.amountSatang)],
         cashAlertSatang: cashAlertSatang,
         names: names,
+        creditSlips: creditSlipTotals,
       );
 
   /// ประกอบโมเดลจาก: รายละเอียดกะ (อาจเป็น null) + ตั้งค่าสาขา + รายการรอส่งในเครื่อง
@@ -211,6 +308,7 @@ class ShiftModel {
 
     final nozzles = <NozzleModel>[];
     final collections = <CollectionModel>[];
+    final slips = <CreditSlipModel>[];
     String status;
     String businessDate;
     int shiftNo;
@@ -247,6 +345,27 @@ class ShiftModel {
           attendantId: c['attendantId'] as String,
           method: c['method'] as String,
           amountSatang: c['amountSatang'] as int,
+        ));
+      }
+      for (final c in (detail['creditSales'] as List? ?? const [])) {
+        slips.add(CreditSlipModel(
+          id: c['id'] as String,
+          rootId: c['rootId'] as String,
+          customerId: c['customerId'] as String,
+          customerName: c['customerName'] as String? ?? '',
+          attendantId: c['attendantId'] as String,
+          fuelTypeId: c['fuelTypeId'] as String,
+          milli: parseLitres(c['litres'] as String),
+          amountSatang: c['amountSatang'] as int,
+          vehicleId: c['vehicleId'] as String?,
+          plate: c['plate'] as String?,
+          slipNo: c['slipNo'] as String?,
+          odometer: c['odometer'] as int?,
+          photoId: c['photoId'] as String?,
+          overLimit: c['overLimit'] as bool? ?? false,
+          voided: c['voided'] as bool? ?? false,
+          invoiced: c['invoiced'] as bool? ?? false,
+          byName: c['recordedByName'] as String?,
         ));
       }
     } else {
@@ -317,6 +436,48 @@ class ShiftModel {
           final nozzleId = op.path.split('/').reversed.elementAt(1);
           final n = nozzles.where((x) => x.nozzleId == nozzleId).firstOrNull;
           n?.attendantId = body['attendantId'] as String?;
+        case 'creditSale':
+          final prevId = body['supersedesId'] as String?;
+          final prev = prevId == null ? null : slips.where((c) => c.id == prevId || c.rootId == prevId).firstOrNull;
+          final replaced = slips.where((c) => c.id == body['id']).firstOrNull;
+          final base = prev ?? replaced;
+          if (base != null) slips.remove(base);
+          final fuelId = body['fuelTypeId'] as String;
+          final price = nozzles.where((n) => n.fuelTypeId == fuelId).firstOrNull?.priceSatang ?? 0;
+          final voided = body['voided'] as bool? ?? false;
+          var milli = 0;
+          var amount = 0;
+          if (!voided) {
+            if (body['litres'] != null) {
+              milli = parseLitres(body['litres'] as String);
+              amount = amountSatang(milli, price);
+            } else {
+              amount = body['amountSatang'] as int;
+              milli = price > 0 ? divRoundHalfUp(amount * 1000, price) : 0;
+            }
+          }
+          final customer = (setup['creditCustomers'] as List? ?? const [])
+              .cast<Json>()
+              .where((c) => c['id'] == body['customerId'])
+              .firstOrNull;
+          slips.add(CreditSlipModel(
+            id: body['id'] as String,
+            rootId: base?.rootId ?? body['id'] as String,
+            customerId: body['customerId'] as String,
+            customerName: customer?['name'] as String? ?? base?.customerName ?? '',
+            attendantId: body['attendantId'] as String,
+            fuelTypeId: fuelId,
+            milli: milli,
+            amountSatang: amount,
+            vehicleId: body['vehicleId'] as String?,
+            plate: body['plate'] as String?,
+            slipNo: body['slipNo'] as String?,
+            odometer: body['odometer'] as int?,
+            photoId: body['photoId'] as String?,
+            voided: voided,
+            pending: true,
+            byName: 'รอส่ง',
+          ));
         case 'submit':
           pendingSubmit = true;
       }
@@ -331,6 +492,8 @@ class ShiftModel {
       status: status,
       nozzles: nozzles,
       collections: collections,
+      creditSlips: slips,
+      creditCustomers: [for (final c in (setup['creditCustomers'] as List? ?? const [])) CreditCustomer.fromJson(c as Json)],
       staff: staff,
       fuels: fuels,
       cashAlertSatang: setup['cashAlertSatang'] as int? ?? 10000,

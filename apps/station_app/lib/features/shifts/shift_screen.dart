@@ -14,6 +14,7 @@ import '../../core/sync.dart';
 import '../../core/units.dart';
 import '../../widgets/common.dart';
 import '../data.dart';
+import 'credit_panel.dart';
 import 'shift_actions.dart';
 import 'shift_model.dart';
 
@@ -25,6 +26,10 @@ sealed class _Step {
 class _NozzleStep extends _Step {
   const _NozzleStep(this.index);
   final int index;
+}
+
+class _CreditStep extends _Step {
+  const _CreditStep();
 }
 
 class _MoneyStep extends _Step {
@@ -75,22 +80,31 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
         if (shift == null) {
           return const Center(child: Text('ไม่พบกะนี้ (อาจยังไม่ได้ซิงก์ หรือถูกลบจากเครื่อง)'));
         }
-        final steps = <_Step>[for (var i = 0; i < shift.nozzles.length; i++) _NozzleStep(i), const _MoneyStep(), const _SummaryStep()];
+        final steps = <_Step>[
+          for (var i = 0; i < shift.nozzles.length; i++) _NozzleStep(i),
+          // แสดงขั้นตอนขายเชื่อเฉพาะสาขาที่มีลูกค้าเครดิต (หรือมีใบสั่งในกะแล้ว)
+          if (shift.creditCustomers.isNotEmpty || shift.creditSlips.isNotEmpty) const _CreditStep(),
+          const _MoneyStep(),
+          const _SummaryStep(),
+        ];
         if (_step >= steps.length) _step = steps.length - 1;
         // ผู้จัดการเปิดกะที่ส่งแล้ว → เริ่มที่หน้าสรุป
         final header = _Header(shift: shift);
         Widget content(_Step s) => switch (s) {
               _NozzleStep(:final index) => _NozzlePanel(key: ValueKey(shift.nozzles[index].nozzleId), shift: shift, nozzle: shift.nozzles[index]),
+              _CreditStep() => CreditPanel(shift: shift),
               _MoneyStep() => _MoneyPanel(shift: shift),
               _SummaryStep() => _SummaryPanel(shift: shift),
             };
         String label(_Step s) => switch (s) {
               _NozzleStep(:final index) => shift.nozzles[index].code,
+              _CreditStep() => 'ขายเชื่อ',
               _MoneyStep() => 'เงินส่ง',
               _SummaryStep() => 'สรุป',
             };
         bool done(_Step s) => switch (s) {
               _NozzleStep(:final index) => shift.nozzles[index].done,
+              _CreditStep() => shift.activeSlips.isNotEmpty,
               _MoneyStep() => shift.calc.byAttendant.where((a) => a.expectedSatang > 0).every((a) => a.collectedSatang > 0),
               _SummaryStep() => shift.status != 'open',
             };
@@ -216,9 +230,15 @@ class _StepTile extends StatelessWidget {
     return ListTile(
       selected: selected,
       onTap: onTap,
-      leading: Icon(step is _MoneyStep ? Icons.payments_outlined : Icons.fact_check_outlined),
+      leading: Icon(switch (step) {
+        _CreditStep() => Icons.receipt_long_outlined,
+        _MoneyStep() => Icons.payments_outlined,
+        _ => Icons.fact_check_outlined,
+      }),
       title: Text(label),
-      subtitle: step is _MoneyStep
+      subtitle: step is _CreditStep
+          ? Text('${shift.activeSlips.length} ใบ · ${fmtBaht(shift.activeSlips.fold(0, (s, c) => s + c.amountSatang))} บาท')
+          : step is _MoneyStep
           ? DiffText(shift.calc.diffSatang)
           : Text('${shift.issues.where((i) => i.severity == Severity.error).length} ข้อผิดพลาด · ${shift.issues.where((i) => i.severity == Severity.warning).length} คำเตือน'),
       trailing: done ? Icon(Icons.check_circle, color: Colors.green.shade700) : null,
@@ -744,6 +764,7 @@ class _AttendantMoneyState extends ConsumerState<_AttendantMoney> {
     final expected = a?.expectedSatang ?? 0;
     final typed = _typedTotal();
     final theme = Theme.of(context);
+    final slips = widget.shift.creditSlips.isEmpty ? null : (widget.shift.creditSlipTotals[widget.attendantId] ?? 0);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -775,12 +796,22 @@ class _AttendantMoneyState extends ConsumerState<_AttendantMoney> {
                         decimals: 2,
                         suffix: '฿',
                         enabled: widget.editable,
+                        helper: m == 'credit' && slips != null ? 'ใบสั่งน้ำมัน ${fmtBaht(slips)}' : null,
                         onChanged: (_) => setState(() {}),
                       ),
                     ),
                 ],
               );
             }),
+            if (slips != null && widget.editable && tryParseBaht(_ctrls['credit']!.text) != slips)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _ctrls['credit']!.text = (slips / 100).toStringAsFixed(2)),
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: Text('ใช้ยอดใบสั่งน้ำมัน ${fmtBaht(slips)} บาท เป็นเงินเชื่อ'),
+                ),
+              ),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -996,9 +1027,11 @@ class _History extends StatelessWidget {
   Widget build(BuildContext context) {
     final readings = (shift.history['readings'] as List? ?? const []).cast<Map<String, dynamic>>();
     final collections = (shift.history['collections'] as List? ?? const []).cast<Map<String, dynamic>>();
+    final credits = (shift.history['creditSales'] as List? ?? const []).cast<Map<String, dynamic>>();
     final corrections = [
       ...readings.where((r) => r['supersedesId'] != null),
       ...collections.where((c) => c['supersedesId'] != null),
+      ...credits.where((c) => c['supersedesId'] != null),
     ];
     final code = {for (final n in shift.nozzles) n.nozzleId: n.code};
     return ExpansionTile(
@@ -1018,7 +1051,11 @@ class _History extends StatelessWidget {
             leading: const Icon(Icons.edit_note),
             title: Text(r.containsKey('reading')
                 ? 'แก้${r['kind'] == 'open' ? 'ต้นกะ' : 'ปลายกะ'} หัว ${code[r['nozzleId']] ?? ''} เป็น ${r['reading']}'
-                : 'แก้เงินส่ง ${shift.nameOf(r['attendantId'] as String?)} ${methodLabel[r['method']] ?? ''} เป็น ${fmtBaht(r['amountSatang'] as int)}'),
+                : r.containsKey('customerId')
+                    ? (r['voided'] == true
+                        ? 'ยกเลิกใบสั่งน้ำมัน ${r['customerName'] ?? ''}'
+                        : 'แก้ใบสั่งน้ำมัน ${r['customerName'] ?? ''} เป็น ${fmtBaht(r['amountSatang'] as int)}')
+                    : 'แก้เงินส่ง ${shift.nameOf(r['attendantId'] as String?)} ${methodLabel[r['method']] ?? ''} เป็น ${fmtBaht(r['amountSatang'] as int)}'),
             subtitle: Text('${r['recordedByName']} · ${thaiDateTime(r['recordedAt'] as String)} · เหตุผล: ${r['reason']}'),
           ),
       ],

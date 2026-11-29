@@ -1010,6 +1010,118 @@ class _TenantSettingsPageState extends ConsumerState<TenantSettingsPage> {
 }
 
 // ---------------------------------------------------------------------------
+// ข้อมูลผู้ประกอบการและภาษี (เจ้าของ)
+// ---------------------------------------------------------------------------
+
+class BusinessTaxPage extends ConsumerStatefulWidget {
+  const BusinessTaxPage({super.key});
+
+  @override
+  ConsumerState<BusinessTaxPage> createState() => _BusinessTaxPageState();
+}
+
+class _BusinessTaxPageState extends ConsumerState<BusinessTaxPage> {
+  final _legal = TextEditingController();
+  final _tax = TextEditingController();
+  final _rate = TextEditingController();
+  bool _vat = true;
+  bool _alerts = true;
+  bool _loaded = false;
+
+  @override
+  void dispose() {
+    _legal.dispose();
+    _tax.dispose();
+    _rate.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = ref.watch(settingsGetProvider('/settings'));
+    return _Page(
+      title: 'ผู้ประกอบการและภาษี',
+      child: AsyncBody(
+        value: data,
+        builder: (v) {
+          final d = v as Json;
+          if (!_loaded) {
+            _legal.text = d['legalName'] as String? ?? '';
+            _tax.text = d['taxId'] as String? ?? '';
+            _vat = d['vatRegistered'] as bool? ?? true;
+            final bp = d['vatRateBp'] as int? ?? 700;
+            _rate.text = (bp / 100).toStringAsFixed(bp % 100 == 0 ? 0 : 2);
+            _alerts = d['creditAlerts'] as bool? ?? true;
+            _loaded = true;
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const Text('ข้อมูลนี้พิมพ์บนใบกำกับภาษี ใบแจ้งหนี้ และใบเสร็จ — เอกสารที่ออกแล้วจะเก็บข้อมูล ณ วันที่ออกไว้ ไม่เปลี่ยนตาม'),
+              const SizedBox(height: 16),
+              TextField(controller: _legal, decoration: const InputDecoration(labelText: 'ชื่อผู้ประกอบการตามทะเบียน (เช่น บริษัท ... จำกัด)')),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _tax,
+                decoration: const InputDecoration(labelText: 'เลขประจำตัวผู้เสียภาษี (13 หลัก)'),
+                keyboardType: TextInputType.number,
+                maxLength: 13,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _vat,
+                onChanged: (v) => setState(() => _vat = v),
+                title: const Text('จดทะเบียนภาษีมูลค่าเพิ่ม (VAT)'),
+                subtitle: Text(_vat
+                    ? 'ออกใบกำกับภาษีได้ ราคาน้ำมันรวม VAT แล้ว ระบบแยกภาษีให้ในเอกสาร'
+                    : 'เอกสารจะเป็น "บิลเงินสด" / "ใบแจ้งหนี้" ไม่แสดงภาษี'),
+              ),
+              if (_vat) DecimalField(controller: _rate, label: 'อัตราภาษีมูลค่าเพิ่ม', decimals: 2, suffix: '%'),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _alerts,
+                onChanged: (v) => setState(() => _alerts = v),
+                title: const Text('แจ้งเตือนลูกหนี้ทาง LINE'),
+                subtitle: const Text('ขายเชื่อเกินวงเงิน/ลูกค้าถูกระงับ · ใบแจ้งหนี้เกินกำหนดชำระ'),
+              ),
+              const SizedBox(height: 8),
+              const Text('เลขสาขาตามทะเบียนภาษี (00000 = สำนักงานใหญ่) ตั้งที่ ตั้งค่า → สาขา'),
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: () async {
+                  final rate = tryParseBaht(_rate.text);
+                  if (_vat && (rate == null || rate <= 0 || rate > 3000)) {
+                    showMessage(context, 'อัตราภาษีไม่ถูกต้อง', error: true);
+                    return;
+                  }
+                  final ok = await runApi(
+                    context,
+                    () => ref.read(apiProvider).patch<dynamic>('/settings', {
+                      'legalName': _legal.text.trim().isEmpty ? null : _legal.text.trim(),
+                      'taxId': _tax.text.trim().isEmpty ? null : _tax.text.trim(),
+                      'vatRegistered': _vat,
+                      if (_vat) 'vatRateBp': rate,
+                      'creditAlerts': _alerts,
+                    }),
+                    success: 'บันทึกแล้ว',
+                  );
+                  if (ok) {
+                    ref.invalidate(settingsGetProvider('/settings'));
+                    _loaded = false;
+                  }
+                },
+                child: const Text('บันทึก'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 // สาขา (เจ้าของ)
 // ---------------------------------------------------------------------------
 
@@ -1037,7 +1149,12 @@ class BranchesPage extends ConsumerWidget {
                   ListTile(
                     leading: const Icon(Icons.store),
                     title: Text('${b['name']}${b['active'] == true ? '' : ' (ปิดใช้งาน)'}'),
-                    subtitle: Text([b['code'], if (b['address'] != null) b['address'], if (b['taxId'] != null) 'เลขผู้เสียภาษี ${b['taxId']}'].join(' · ')),
+                    subtitle: Text([
+                      b['code'],
+                      if (b['address'] != null) b['address'],
+                      if (b['taxId'] != null) 'เลขผู้เสียภาษี ${b['taxId']}',
+                      b['taxBranchNo'] == null || b['taxBranchNo'] == '00000' ? 'สำนักงานใหญ่' : 'สาขาที่ ${b['taxBranchNo']}',
+                    ].join(' · ')),
                     trailing: IconButton(
                       icon: const Icon(Icons.edit_outlined),
                       onPressed: () => showDialog<void>(context: context, builder: (_) => _BranchDialog(branch: b)),
@@ -1065,6 +1182,8 @@ class _BranchDialogState extends ConsumerState<_BranchDialog> {
   late final _name = TextEditingController(text: widget.branch?['name'] as String?);
   late final _address = TextEditingController(text: widget.branch?['address'] as String?);
   late final _tax = TextEditingController(text: widget.branch?['taxId'] as String?);
+  late final _taxBranch = TextEditingController(text: widget.branch?['taxBranchNo'] as String? ?? '00000');
+  late final _legal = TextEditingController(text: widget.branch?['legalName'] as String?);
   late bool _active = widget.branch?['active'] as bool? ?? true;
 
   @override
@@ -1080,7 +1199,23 @@ class _BranchDialogState extends ConsumerState<_BranchDialog> {
               const SizedBox(height: 12),
               TextField(controller: _address, decoration: const InputDecoration(labelText: 'ที่อยู่'), maxLines: 2),
               const SizedBox(height: 12),
-              TextField(controller: _tax, decoration: const InputDecoration(labelText: 'เลขประจำตัวผู้เสียภาษี (13 หลัก)'), keyboardType: TextInputType.number),
+              TextField(
+                controller: _tax,
+                decoration: const InputDecoration(labelText: 'เลขประจำตัวผู้เสียภาษี (ถ้าต่างจากของปั๊ม)', helperText: 'เว้นว่าง = ใช้เลขของผู้ประกอบการ'),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _taxBranch,
+                decoration: const InputDecoration(labelText: 'เลขสาขาตามทะเบียนภาษี (5 หลัก)', helperText: '00000 = สำนักงานใหญ่'),
+                keyboardType: TextInputType.number,
+                maxLength: 5,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _legal,
+                decoration: const InputDecoration(labelText: 'ชื่อผู้ประกอบการของสาขา (ถ้าต่างจากของปั๊ม)', helperText: 'เช่น สาขาที่จดเป็นนิติบุคคลแยก'),
+              ),
               if (widget.branch != null)
                 SwitchListTile(contentPadding: EdgeInsets.zero, value: _active, onChanged: (v) => setState(() => _active = v), title: const Text('ใช้งาน')),
             ]),
@@ -1095,6 +1230,8 @@ class _BranchDialogState extends ConsumerState<_BranchDialog> {
                 'name': _name.text.trim(),
                 'address': _address.text.trim().isEmpty ? null : _address.text.trim(),
                 'taxId': _tax.text.trim().isEmpty ? null : _tax.text.trim(),
+                'taxBranchNo': _taxBranch.text.trim().isEmpty ? '00000' : _taxBranch.text.trim(),
+                'legalName': _legal.text.trim().isEmpty ? null : _legal.text.trim(),
                 if (widget.branch != null) 'active': _active,
               };
               final api = ref.read(apiProvider);

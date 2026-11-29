@@ -214,7 +214,7 @@ export class InvoicesService {
         throw unprocessable('NOT_VAT_REGISTERED', 'กิจการที่ไม่ได้จด VAT ออกใบกำกับภาษีอย่างย่อไม่ได้');
       }
       if (seller.vatRegistered && !seller.taxId) {
-        throw unprocessable('SELLER_TAX_ID_REQUIRED', 'ยังไม่ได้ตั้งเลขประจำตัวผู้เสียภาษีของกิจการ (ตั้งค่า → ข้อมูลกิจการ)');
+        throw unprocessable('SELLER_TAX_ID_REQUIRED', 'ยังไม่ได้ตั้งเลขประจำตัวผู้เสียภาษีของกิจการ (ตั้งค่า → ผู้ประกอบการและภาษี)');
       }
 
       // วันที่เอกสาร: ไม่ล่วงหน้า ไม่ย้อนเกิน 7 วัน และไม่ย้อนก่อนเอกสารฉบับล่าสุดของชุดเลขเดียวกัน (เลขกับวันที่ต้องเรียงกัน)

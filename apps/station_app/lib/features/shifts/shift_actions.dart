@@ -145,6 +145,74 @@ class ShiftActions {
     );
   }
 
+  /// บันทึกใบสั่งน้ำมัน (ขายเชื่อ)
+  /// - รายการใหม่ → เพิ่ม
+  /// - แก้ไข/ยกเลิกรายการที่ยังไม่ส่ง → แทนที่ในคิว
+  /// - แก้ไข/ยกเลิกรายการที่อยู่บนระบบ → ต่อสายพร้อมเหตุผล
+  Future<void> recordCreditSale({
+    required ShiftModel shift,
+    CreditSlipModel? existing,
+    required String customerId,
+    required String attendantId,
+    required String fuelTypeId,
+    int? litresMilli,
+    int? amountSatang,
+    String? vehicleId,
+    String? plate,
+    String? slipNo,
+    int? odometer,
+    Uint8List? photo,
+    bool voided = false,
+    String? reason,
+  }) async {
+    final label = voided ? 'ยกเลิกใบสั่งน้ำมัน' : 'ขายเชื่อ';
+    final photoId = photo != null ? await _photo(shift.id, photo, 'ใบสั่งน้ำมัน') : existing?.photoId;
+    final body = <String, dynamic>{
+      'customerId': customerId,
+      'attendantId': attendantId,
+      'fuelTypeId': fuelTypeId,
+      if (!voided && litresMilli != null) 'litres': litresToApi(litresMilli),
+      if (!voided && litresMilli == null) 'amountSatang': amountSatang,
+      'vehicleId': vehicleId,
+      'plate': plate,
+      'slipNo': slipNo,
+      'odometer': odometer,
+      'photoId': photoId,
+      'voided': voided,
+      'deviceAt': DateTime.now().toUtc().toIso8601String(),
+    };
+    if (existing != null && existing.pending) {
+      final prev = await _pendingBody(existing.id);
+      final keep = {
+        if (prev?['supersedesId'] != null) 'supersedesId': prev!['supersedesId'],
+        if (prev?['reason'] != null) 'reason': reason ?? prev!['reason'],
+      };
+      if (await _replace(existing.id, {...body, ...keep, 'id': existing.id})) return;
+    }
+    final id = newId();
+    final customer = shift.creditCustomers.where((c) => c.id == customerId).firstOrNull;
+    await _sync.enqueue(
+      opId: id,
+      kind: 'creditSale',
+      method: 'POST',
+      path: '/shifts/${shift.id}/credit-sales',
+      body: {
+        ...body,
+        'id': id,
+        if (existing != null) 'supersedesId': existing.id,
+        if (existing != null) 'reason': reason ?? (voided ? 'ยกเลิกใบสั่งน้ำมัน' : 'แก้ไขใบสั่งน้ำมัน'),
+      },
+      scope: 'shift:${shift.id}',
+      label: '$label ${customer?.name ?? existing?.customerName ?? ''}${plate != null && plate.isNotEmpty ? ' $plate' : ''}',
+    );
+  }
+
+  Future<Map<String, dynamic>?> _pendingBody(String opId) async {
+    final db = ref.read(localDbProvider);
+    final op = (await db.allOps()).where((o) => o.opId == opId && o.status == 'pending').firstOrNull;
+    return op?.body == null ? null : jsonDecode(op!.body!) as Map<String, dynamic>;
+  }
+
   Future<void> setAttendant({required ShiftModel shift, required NozzleModel nozzle, required String? attendantId}) async {
     await _sync.enqueue(
       opId: newId(),

@@ -95,6 +95,13 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => open(const TenantSettingsPage()),
                 ),
                 ListTile(
+                  leading: const Icon(Icons.account_balance_outlined),
+                  title: const Text('ผู้ประกอบการและภาษี'),
+                  subtitle: const Text('ชื่อตามทะเบียน · เลขผู้เสียภาษี · VAT'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => open(const BusinessTaxPage()),
+                ),
+                ListTile(
                   leading: const Icon(Icons.store_outlined),
                   title: const Text('สาขา'),
                   trailing: const Icon(Icons.chevron_right),

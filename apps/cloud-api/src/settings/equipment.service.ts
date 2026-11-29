@@ -343,12 +343,13 @@ export class EquipmentService {
         "SELECT id, business_date, shift_no FROM shifts WHERE branch_id = $1 AND status = 'open' LIMIT 1",
         [branchId],
       );
-      const settings = await one<{ cash_alert_satang: number; vat_registered: boolean }>(
+      const settings = await one<{ cash_alert_satang: number; vat_registered: boolean; vat_rate_bp: number }>(
         tx,
-        'SELECT cash_alert_satang, vat_registered FROM tenant_settings',
+        'SELECT cash_alert_satang, vat_registered, vat_rate_bp FROM tenant_settings',
       );
       return {
         vatRegistered: settings.vat_registered,
+        vatRateBp: settings.vat_rate_bp,
         // ลูกค้าเครดิตและรถ สำหรับบันทึกใบสั่งน้ำมันตอนออฟไลน์
         creditCustomers: await creditCustomersForForecourt(tx),
         today: (await tenantNow(tx)).today,
