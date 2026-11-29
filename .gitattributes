@@ -1,0 +1,9 @@
+# ไฟล์ที่รันใน Linux/คอนเทนเนอร์ต้องขึ้นบรรทัดแบบ LF เสมอ
+# (Git บน Windows แปลงเป็น CRLF ตอน clone ทำให้สคริปต์ในคอนเทนเนอร์พัง)
+*.sh          text eol=lf
+Dockerfile    text eol=lf
+Caddyfile     text eol=lf
+*.sql         text eol=lf
+*.yml         text eol=lf
+*.yaml        text eol=lf
+.env.example  text eol=lf

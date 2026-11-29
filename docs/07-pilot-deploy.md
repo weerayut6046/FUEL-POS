@@ -33,7 +33,8 @@
 # ติดตั้ง Docker (ครั้งเดียว)
 curl -fsSL https://get.docker.com | sh
 
-git clone https://github.com/<owner>/FUEL-POS.git && cd FUEL-POS/deploy
+# ระหว่างที่ PR #2 ยังไม่ merge ระบบคลาวด์อยู่ใน branch นี้ (ดู docs/09 ข้อ 1)
+git clone --branch claude/brave-thompson-2xg5yz https://github.com/weerayut6046/FUEL-POS.git && cd FUEL-POS/deploy
 cp .env.example .env && chmod 600 .env
 openssl rand -hex 24   # สร้างรหัสผ่าน 3 ชุด ใส่ POSTGRES_PASSWORD / FUEL_OWNER_PASSWORD / FUEL_APP_PASSWORD
 nano .env              # ใส่ DOMAIN, S3_*, LINE_* (ดูคำอธิบายในไฟล์)

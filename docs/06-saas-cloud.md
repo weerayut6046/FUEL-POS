@@ -166,6 +166,7 @@ npm run tenant:create -w @fuel-pos/cloud-api -- \
 | พิมพ์ใบเสร็จ Bluetooth | — | เหตุผลหนึ่งที่เลือก Flutter — ตอนนี้พิมพ์ใบกำกับ/ใบเสร็จจากเบราว์เซอร์ (A4 และ 80 มม.) |
 | PDPA: สัญญาประมวลผลข้อมูล · ลบข้อมูลเมื่อเลิกใช้ | — | ข้อมูลแยกด้วย `tenant_id` ทุกตาราง ลบทั้งลูกค้าได้ด้วยบทบาท `fuel_owner` · ยังไม่มีสคริปต์ลบและเอกสารสัญญา |
 
+ดาวน์โหลดโค้ด ติดตั้ง และวิธีใช้งานทีละขั้น: ดู [9. คู่มือติดตั้งและใช้งาน](./09-install-and-user-guide.md)
 ติดตั้งใช้จริง (Docker · HTTPS · S3 · สำรองข้อมูลอัตโนมัติ · APK · รายงานก่อน/หลัง): ดู [7. ติดตั้งใช้จริงที่ปั๊มนำร่อง](./07-pilot-deploy.md)
 ลูกค้าเครดิต · วางบิล · รับชำระ · ใบกำกับภาษี · รายงานภาษีขาย: ดู [8. ลูกค้าเครดิตและใบกำกับภาษี](./08-credit-and-tax.md)
 
@@ -174,7 +175,7 @@ npm run tenant:create -w @fuel-pos/cloud-api -- \
 ## ชุดทดสอบ
 
 ```bash
-npm run test:cloud                  # API 64 รายการ (ต้องมี PostgreSQL + db-init.sql · ตั้ง TEST_S3_ENDPOINT เพื่อทดสอบ S3)
+npm run test:cloud                  # API 89 รายการ (ต้องมี PostgreSQL + db-init.sql · ตั้ง TEST_S3_ENDPOINT เพื่อทดสอบ S3)
 cd apps/station_app && flutter test # แอป: สูตรคำนวณตรงกับเซิร์ฟเวอร์ · โมเดลกะออฟไลน์
 ```
 

@@ -69,6 +69,21 @@ class ShiftScreen extends ConsumerStatefulWidget {
 class _ShiftScreenState extends ConsumerState<ShiftScreen> {
   int _step = 0;
 
+  /// แถบขั้นตอนบนมือถือเลื่อนตามขั้นที่เลือก (ไม่งั้นขั้นท้ายๆ อยู่นอกจอ พนักงานไม่รู้ว่าอยู่ขั้นไหน)
+  final _chipKeys = <int, GlobalKey>{};
+  int? _chipShown;
+
+  void _revealChip() {
+    if (_chipShown == _step) return;
+    _chipShown = _step;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _chipKeys[_step]?.currentContext;
+      if (ctx != null && ctx.mounted) {
+        Scrollable.ensureVisible(ctx, alignment: 0.5, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider)!;
@@ -110,6 +125,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
             };
 
         if (context.isCompact) {
+          _revealChip();
           return Column(
             children: [
               header,
@@ -121,6 +137,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                   children: [
                     for (var i = 0; i < steps.length; i++)
                       Padding(
+                        key: _chipKeys.putIfAbsent(i, GlobalKey.new),
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
                           avatar: done(steps[i]) ? const Icon(Icons.check_circle, size: 18) : null,

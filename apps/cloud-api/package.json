@@ -11,6 +11,7 @@
     "dev": "tsc -p tsconfig.json && node --watch dist/src/main.js",
     "migrate": "node dist/scripts/migrate.js",
     "tenant:create": "node dist/scripts/create-tenant.js",
+    "user:reset-password": "node dist/scripts/reset-password.js",
     "seed:demo": "node dist/scripts/seed-demo.js",
     "test": "tsc -p tsconfig.json && node --test --test-concurrency=1 \"dist/test/**/*.test.js\"",
     "clean": "rimraf dist",

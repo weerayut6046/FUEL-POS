@@ -3,16 +3,19 @@
  * ส่วน S3 รันเมื่อตั้ง TEST_S3_ENDPOINT (เช่น S3 mock ใน CI) ไม่ตั้งก็ข้าม
  */
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { mkdtemp, readdir, readFile, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 
 import { createApp } from '../src/app.js';
 import { S3Bucket } from '../src/common/s3.js';
 import { latestBackup, msUntilHour, restoreDrill, runBackup } from '../src/ops/backup.js';
 import { S3PhotoStorage } from '../src/photos/photos.js';
-import { FakeLine, Harness, id, OWNER_URL, setupTenant, startHarness, TestApi, testConfig } from './helpers.js';
+import { APP_URL, FakeLine, Harness, id, OWNER_URL, setupTenant, startHarness, TestApi, testConfig } from './helpers.js';
 
 const S3_ENDPOINT = process.env.TEST_S3_ENDPOINT;
 const s3Bucket = S3_ENDPOINT
@@ -115,5 +118,32 @@ describe('เก็บไฟล์บน S3', { skip: !s3Bucket && 'ไม่ไ
     } finally {
       await app.close();
     }
+  });
+});
+
+describe('เจ้าของลืมรหัสผ่าน', () => {
+  const script = fileURLToPath(new URL('../scripts/reset-password.js', import.meta.url));
+  const run = (...args: string[]) => promisify(execFile)(process.execPath, [script, ...args], { env: { ...process.env, DATABASE_URL: APP_URL } });
+
+  test('คำสั่ง reset-password ตั้งรหัสใหม่ และออกจากระบบทุกเครื่องของผู้ใช้นั้น', async () => {
+    const oldToken = await h.api.login('ops', 'owner', 'owner-pass');
+    assert.equal((await h.api.get('/auth/me', oldToken)).status, 200);
+
+    const out = await run('--slug', 'ops', '--username', 'owner', '--password', 'new-owner-pass');
+    assert.match(out.stdout, /ตั้งรหัสผ่านใหม่/);
+
+    assert.equal((await h.api.get('/auth/me', oldToken)).status, 401);
+    assert.equal((await h.api.post('/auth/login', { tenant: 'ops', username: 'owner', password: 'owner-pass' })).status, 401);
+    await h.api.login('ops', 'owner', 'new-owner-pass');
+    // ไม่กระทบผู้ใช้อื่น
+    await h.api.login('ops', 'somchai', '1234');
+  });
+
+  test('ไม่พบปั๊มหรือผู้ใช้ → แจ้งชัดเจน ไม่เปลี่ยนอะไร', async () => {
+    await assert.rejects(run('--slug', 'nope', '--password', 'whatever-123'), (e: { code?: number; stderr?: string }) => {
+      assert.equal(e.code, 1);
+      assert.match(e.stderr ?? '', /ไม่พบผู้ใช้/);
+      return true;
+    });
   });
 });

@@ -9,6 +9,8 @@ psql -U postgres -f scripts/db-init.sql   # ครั้งเดียว: บ�
 npm run build
 npm run migrate
 npm run seed:demo                          # ปั๊มเดโม รหัส "demo" รหัสผ่าน 1234
+npm run tenant:create -- --slug banna --name "ปั๊มบ้านนา" --password '...'   # เปิดบัญชีปั๊มจริง
+npm run user:reset-password -- --slug banna --username owner --password '...' # เจ้าของลืมรหัสผ่าน
 npm start                                  # http://localhost:8080/api/v1
 npm test                                   # ต้องมีฐานข้อมูล fuel_saas_test (TEST_S3_ENDPOINT=... เพื่อทดสอบ S3)
 npm run backup -- --drill                  # ซ้อมกู้ไฟล์สำรองล่าสุด
