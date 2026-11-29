@@ -6,6 +6,7 @@ import { formatBaht, formatLitresShort, litresToMilli, milliToLitres } from '../
 import { Db, many, one, Tx } from '../db/db.js';
 import { thaiDate } from '../notify/outbox.js';
 import { tankStatuses } from '../stock/tank-status.js';
+import { customerBalances } from '../billing/balances.js';
 
 const LINES_CTE = `
   WITH lines AS (
@@ -180,6 +181,7 @@ export class DashboardService {
     const bn = (id: string) => branchNames.get(id) ?? '';
 
     alerts.push(...(await this.setupChecklist(tx, branchIds, bn)));
+    alerts.push(...(await this.creditAlerts(tx, today, branchIds[0])));
 
     for (const t of await tankStatuses(tx, branchIds)) {
       if (t.belowReorder) {
@@ -286,6 +288,43 @@ export class DashboardService {
     return out;
   }
 
+  /** ลูกหนี้เกินกำหนดชำระ / ยอดค้างเกินวงเงิน (ลูกค้าเครดิตใช้ร่วมทุกสาขา) */
+  async creditAlerts(tx: Tx, today: string, branchId: string | undefined): Promise<Alert[]> {
+    if (!branchId) return [];
+    const s = await one<{ credit_alerts: boolean }>(tx, 'SELECT credit_alerts FROM tenant_settings');
+    if (!s.credit_alerts) return [];
+    const customers = await many<{ id: string; name: string; credit_limit_satang: number | null }>(
+      tx,
+      'SELECT id, name, credit_limit_satang FROM customers WHERE is_credit AND active',
+    );
+    if (!customers.length) return [];
+    const balances = await customerBalances(tx, today, customers.map((c) => c.id));
+    const out: Alert[] = [];
+    const overdue = customers.filter((c) => (balances.get(c.id)?.overdueSatang ?? 0) > 0);
+    if (overdue.length) {
+      const sum = overdue.reduce((a, c) => a + balances.get(c.id)!.overdueSatang, 0);
+      out.push({
+        kind: 'overdue',
+        severity: 'warning',
+        message: `ลูกหนี้เกินกำหนดชำระ ${overdue.length} ราย รวม ${formatBaht(sum)} บาท (${overdue.slice(0, 3).map((c) => c.name).join(', ')}${overdue.length > 3 ? ' …' : ''})`,
+        branchId,
+      });
+    }
+    for (const c of customers) {
+      const b = balances.get(c.id);
+      if (c.credit_limit_satang !== null && b && b.totalOwedSatang > c.credit_limit_satang) {
+        out.push({
+          kind: 'over_limit',
+          severity: 'warning',
+          message: `${c.name}: ยอดค้าง ${formatBaht(b.totalOwedSatang)} บาท เกินวงเงิน ${formatBaht(c.credit_limit_satang)} บาท`,
+          branchId,
+          refId: c.id,
+        });
+      }
+    }
+    return out;
+  }
+
   /** ข้อความสรุปประจำวันสำหรับส่ง LINE */
   async dailySummaryText(tx: Tx, date: string): Promise<string | null> {
     const branches = await many<{ id: string; name: string }>(tx, 'SELECT id, name FROM branches WHERE active ORDER BY code');
@@ -308,6 +347,9 @@ export class DashboardService {
       const low = tanks.filter((t) => t.belowReorder);
       if (low.length) parts.push(`⛽ ถึงจุดสั่ง: ${low.map((t) => t.name).join(', ')}`);
     }
+    const { today } = await tenantNow(tx);
+    const credit = await this.creditAlerts(tx, today, branches[0]?.id);
+    if (credit.length) parts.push('', ...credit.map((a) => `💳 ${a.message}`));
     return parts.join('\n');
   }
 }

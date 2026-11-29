@@ -22,6 +22,8 @@ const BranchBody = z.object({
   address: text(500).nullish(),
   taxId: z.string().trim().regex(/^\d{13}$/, 'เลขประจำตัวผู้เสียภาษีต้องมี 13 หลัก').nullish(),
   phone: text(30).nullish(),
+  taxBranchNo: z.string().trim().regex(/^\d{5}$/, 'เลขสาขาต้องมี 5 หลัก (00000 = สำนักงานใหญ่)').nullish(),
+  legalName: text(200).nullish(),
 });
 const BranchPatch = BranchBody.partial().extend({ active: z.boolean().optional() });
 
@@ -88,6 +90,11 @@ const SettingsPatch = z.object({
   cashAlertSatang: satang.optional(),
   varianceAlertPercent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/, 'เปอร์เซ็นต์ทศนิยมไม่เกิน 2 ตำแหน่ง').optional(),
   dailySummaryHour: z.number().int().min(0).max(23).nullable().optional(),
+  legalName: text(200).nullable().optional(),
+  taxId: z.string().trim().regex(/^\d{13}$/, 'เลขประจำตัวผู้เสียภาษีต้องมี 13 หลัก').nullable().optional(),
+  vatRegistered: z.boolean().optional(),
+  vatRateBp: z.number().int().min(0).max(3000).optional(),
+  creditAlerts: z.boolean().optional(),
 });
 
 @Controller()

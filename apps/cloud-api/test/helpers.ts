@@ -67,6 +67,7 @@ export function testConfig(): AppConfig {
     corsOrigins: true,
     line: { channelAccessToken: 'test-token', channelSecret: 'test-secret' },
     notifyIntervalMs: 0,
+    printSecret: 'test-print-secret',
   };
 }
 

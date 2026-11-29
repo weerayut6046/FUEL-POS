@@ -62,6 +62,8 @@ export interface CalcOptions {
   fuelNames: Map<string, string>;
   /** ราคาที่ประกาศใหม่ระหว่างกะ */
   priceChanges: { fuelTypeId: string; priceSatang: number }[];
+  /** ยอดใบสั่งน้ำมัน (ขายเชื่อ) ต่อพนักงาน — ใช้เทียบกับช่องเงินเชื่อ */
+  creditSlips?: Map<string, number>;
 }
 
 export interface LineResult {
@@ -229,6 +231,23 @@ export function computeShift(lines: LineInput[], collections: CollectionInput[],
     }
   }
   totals.diffSatang = totals.collectedSatang - totals.expectedSatang;
+
+  // มีใบสั่งน้ำมันในกะ → ยอด "เงินเชื่อ" ที่พนักงานส่งต้องตรงกับผลรวมใบสั่ง
+  if (opts.creditSlips && opts.creditSlips.size > 0) {
+    const ids = new Set<string>([...opts.creditSlips.keys(), ...[...byAtt.keys()].filter((k): k is string => k !== null)]);
+    for (const id of ids) {
+      const slips = opts.creditSlips.get(id) ?? 0;
+      const credit = byAtt.get(id)?.collected.credit ?? 0;
+      if (slips !== credit) {
+        issues.push({
+          code: 'CREDIT_SLIPS_MISMATCH',
+          severity: 'warning',
+          message: `${name(id)}: ช่องเงินเชื่อ ${formatBaht(credit)} บาท ไม่ตรงกับใบสั่งน้ำมันรวม ${formatBaht(slips)} บาท`,
+          attendantId: id,
+        });
+      }
+    }
+  }
 
   for (const pc of opts.priceChanges) {
     issues.push({

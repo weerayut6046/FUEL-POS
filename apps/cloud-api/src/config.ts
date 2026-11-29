@@ -5,6 +5,8 @@
  * MIGRATION_DATABASE_URL ต่อด้วยบทบาท fuel_owner ใช้รัน migration เท่านั้น
  */
 
+import { randomBytes } from 'node:crypto';
+
 import { S3Settings, s3SettingsFromEnv } from './common/s3.js';
 
 export interface AppConfig {
@@ -23,6 +25,8 @@ export interface AppConfig {
     channelAccessToken: string | null;
     channelSecret: string | null;
   };
+  /** กุญแจเซ็นลิงก์พิมพ์เอกสาร (ตั้ง PRINT_SECRET เมื่อรันหลายเครื่อง ไม่งั้นสุ่มใหม่ทุกครั้งที่เริ่ม) */
+  printSecret: string;
   /** รอบการทำงานของ worker ส่งแจ้งเตือน (มิลลิวินาที) — 0 = ไม่เริ่ม worker */
   notifyIntervalMs: number;
 }
@@ -50,6 +54,7 @@ export function loadConfig(): AppConfig {
       channelAccessToken: process.env.LINE_CHANNEL_ACCESS_TOKEN || null,
       channelSecret: process.env.LINE_CHANNEL_SECRET || null,
     },
+    printSecret: process.env.PRINT_SECRET || randomBytes(32).toString('hex'),
     notifyIntervalMs: Number(env('NOTIFY_INTERVAL_MS', '15000')),
   };
 }

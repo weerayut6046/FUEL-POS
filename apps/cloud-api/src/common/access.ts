@@ -10,6 +10,8 @@ export interface BranchRow {
   tax_id: string | null;
   phone: string | null;
   active: boolean;
+  tax_branch_no: string;
+  legal_name: string | null;
 }
 
 /** สาขาที่ผู้ใช้เข้าถึงได้ — เจ้าของและผู้ที่ได้สิทธิ์ทุกสาขาเห็นทั้งหมด */
@@ -51,6 +53,8 @@ export function branchDto(b: BranchRow) {
     taxId: b.tax_id,
     phone: b.phone,
     active: b.active,
+    taxBranchNo: b.tax_branch_no,
+    legalName: b.legal_name,
   };
 }
 

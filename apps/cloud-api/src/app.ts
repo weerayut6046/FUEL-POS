@@ -14,6 +14,10 @@ import { DashboardController } from './dashboard/dashboard.controller.js';
 import { DashboardService } from './dashboard/dashboard.service.js';
 import { Db } from './db/db.js';
 import { HttpLineClient, LINE_CLIENT, LineClient, LineController, NotifyWorker } from './notify/line.js';
+import { CreditSalesController, CreditSalesService } from './billing/credit-sales.js';
+import { CustomersController, CustomersService } from './billing/customers.js';
+import { InvoicesController, InvoicesService } from './billing/invoices.js';
+import { PrintController, PrintService } from './billing/print.js';
 import { PilotController, PilotService } from './reports/pilot.js';
 import { createStorage, MAX_PHOTO_BYTES, PHOTO_STORAGE, PHOTO_TYPES, PhotosController, PhotosService, PhotoStorage } from './photos/photos.js';
 import { CatalogService } from './settings/catalog.service.js';
@@ -58,6 +62,10 @@ class AppModule {
         PhotosController,
         LineController,
         PilotController,
+        CustomersController,
+        CreditSalesController,
+        InvoicesController,
+        PrintController,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -76,6 +84,10 @@ class AppModule {
         PhotosService,
         NotifyWorker,
         PilotService,
+        CustomersService,
+        CreditSalesService,
+        InvoicesService,
+        PrintService,
       ],
     };
   }

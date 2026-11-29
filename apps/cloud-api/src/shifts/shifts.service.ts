@@ -8,6 +8,7 @@ import { Db, many, maybeOne, one, Tx } from '../db/db.js';
 import { enqueueNotification, thaiDate } from '../notify/outbox.js';
 import { pricesAt } from '../settings/catalog.service.js';
 import { notifyReorder } from '../stock/tank-status.js';
+import { creditSaleDto, creditSlipTotals, shiftCreditSales } from '../billing/credit-sales.js';
 import { CollectionInput, computeShift, Issue, LineInput, PaymentMethod, ShiftCalc } from './shift-calc.js';
 
 export interface ShiftRow {
@@ -629,7 +630,9 @@ export class ShiftsService {
       amountSatang: c.amount_satang,
     }));
     const names = new Map(users.map((u) => [u.id, u.display_name]));
+    const creditSales = await shiftCreditSales(tx, shift.id);
     const calc = computeShift(lines, cols, {
+      creditSlips: creditSlipTotals(creditSales),
       cashAlertSatang: settings.cash_alert_satang,
       attendantNames: names,
       fuelNames: new Map(fuels.map((f) => [f.id, f.name])),
@@ -637,11 +640,11 @@ export class ShiftsService {
         .filter((p) => p.price_satang !== shiftPrice.get(p.fuel_type_id))
         .map((p) => ({ fuelTypeId: p.fuel_type_id, priceSatang: p.price_satang })),
     });
-    return { calc, lines, nozzles, names, prevMap, nextMap };
+    return { calc, lines, nozzles, names, prevMap, nextMap, creditSales };
   }
 
   private async buildDetail(tx: Tx, shift: ShiftRow) {
-    const { calc, lines, nozzles, names } = await this.calc(tx, shift);
+    const { calc, lines, nozzles, names, creditSales } = await this.calc(tx, shift);
     const readings = await many<ReadingRow>(
       tx,
       `SELECT m.*, u.display_name AS recorded_by_name,
@@ -706,10 +709,12 @@ export class ShiftsService {
         };
       }),
       collections: collections.filter((c) => c.is_current).map(collectionDto),
+      creditSales: creditSales.filter((c) => c.is_current).map(creditSaleDto),
       history: {
         readings: readings.map(readingDto),
         tests: tests.map(testDto),
         collections: collections.map(collectionDto),
+        creditSales: creditSales.map(creditSaleDto),
       },
       summary: this.summaryDto(calc, names),
       issues: calc.issues.map(issueDto),

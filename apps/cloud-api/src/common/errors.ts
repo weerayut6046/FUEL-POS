@@ -69,7 +69,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     if (err.status >= 500) {
       this.log.error(exception instanceof Error ? exception.stack ?? exception.message : String(exception));
     }
-    void reply.status(err.status).send({
+    void reply.status(err.status).type('application/json; charset=utf-8').send({
       error: { code: err.code, message: err.message, ...(err.details !== undefined ? { details: err.details } : {}) },
     });
   }

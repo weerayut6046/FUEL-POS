@@ -4,6 +4,7 @@ import type { AuthCtx } from '../auth/auth-context.js';
 import { assertBranch, branchDto, tenantNow } from '../common/access.js';
 import { notFound, unprocessable } from '../common/errors.js';
 import { Db, many, maybeOne, one, Tx } from '../db/db.js';
+import { creditCustomersForForecourt } from '../billing/customers.js';
 import { calibrationToJson, CalPointJson, parseCalibration } from '../stock/calibration.js';
 import { fuelTypeDto, pricesAt } from './catalog.service.js';
 
@@ -342,8 +343,14 @@ export class EquipmentService {
         "SELECT id, business_date, shift_no FROM shifts WHERE branch_id = $1 AND status = 'open' LIMIT 1",
         [branchId],
       );
-      const settings = await one<{ cash_alert_satang: number }>(tx, 'SELECT cash_alert_satang FROM tenant_settings');
+      const settings = await one<{ cash_alert_satang: number; vat_registered: boolean }>(
+        tx,
+        'SELECT cash_alert_satang, vat_registered FROM tenant_settings',
+      );
       return {
+        vatRegistered: settings.vat_registered,
+        // ลูกค้าเครดิตและรถ สำหรับบันทึกใบสั่งน้ำมันตอนออฟไลน์
+        creditCustomers: await creditCustomersForForecourt(tx),
         today: (await tenantNow(tx)).today,
         cashAlertSatang: settings.cash_alert_satang,
         lastCloseReadings: lastClose.map((r) => ({

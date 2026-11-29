@@ -71,13 +71,16 @@ export class CatalogService {
     );
   }
 
-  createBranch(auth: AuthCtx, input: { code: string; name: string; address?: string | null; taxId?: string | null; phone?: string | null }) {
+  createBranch(
+    auth: AuthCtx,
+    input: { code: string; name: string; address?: string | null; taxId?: string | null; phone?: string | null; taxBranchNo?: string | null; legalName?: string | null },
+  ) {
     return this.db.withTenant(auth, async (tx) => {
       const row = await one<BranchRow>(
         tx,
-        `INSERT INTO branches (tenant_id, code, name, address, tax_id, phone)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [auth.tenantId, input.code, input.name, input.address ?? null, input.taxId ?? null, input.phone ?? null],
+        `INSERT INTO branches (tenant_id, code, name, address, tax_id, phone, tax_branch_no, legal_name)
+         VALUES ($1, $2, $3, $4, $5, $6, coalesce($7, '00000'), $8) RETURNING *`,
+        [auth.tenantId, input.code, input.name, input.address ?? null, input.taxId ?? null, input.phone ?? null, input.taxBranchNo ?? null, input.legalName ?? null],
       );
       return branchDto(row);
     });
@@ -86,7 +89,16 @@ export class CatalogService {
   updateBranch(
     auth: AuthCtx,
     id: string,
-    input: Partial<{ code: string; name: string; address: string | null; taxId: string | null; phone: string | null; active: boolean }>,
+    input: Partial<{
+      code: string;
+      name: string;
+      address: string | null;
+      taxId: string | null;
+      phone: string | null;
+      active: boolean;
+      taxBranchNo: string | null;
+      legalName: string | null;
+    }>,
   ) {
     return this.db.withTenant(auth, async (tx) => {
       const row = await maybeOne<BranchRow>(
@@ -96,7 +108,9 @@ export class CatalogService {
            address = CASE WHEN $4::boolean THEN $5 ELSE address END,
            tax_id = CASE WHEN $6::boolean THEN $7 ELSE tax_id END,
            phone = CASE WHEN $8::boolean THEN $9 ELSE phone END,
-           active = coalesce($10, active)
+           active = coalesce($10, active),
+           tax_branch_no = coalesce($11, tax_branch_no),
+           legal_name = CASE WHEN $12::boolean THEN $13 ELSE legal_name END
          WHERE id = $1 RETURNING *`,
         [
           id,
@@ -109,6 +123,9 @@ export class CatalogService {
           input.phone !== undefined,
           input.phone ?? null,
           input.active ?? null,
+          input.taxBranchNo ?? null,
+          input.legalName !== undefined,
+          input.legalName ?? null,
         ],
       );
       if (!row) throw notFound('สาขา');
@@ -211,6 +228,11 @@ export class CatalogService {
         cash_alert_satang: number;
         variance_alert_percent: string;
         daily_summary_hour: number | null;
+        legal_name: string | null;
+        tax_id: string | null;
+        vat_registered: boolean;
+        vat_rate_bp: number;
+        credit_alerts: boolean;
       }>(tx, 'SELECT * FROM tenant_settings');
       const t = await one<{ name: string; slug: string; plan: string; status: string; trial_ends_at: string | null }>(
         tx,
@@ -226,13 +248,28 @@ export class CatalogService {
         cashAlertSatang: s.cash_alert_satang,
         varianceAlertPercent: s.variance_alert_percent,
         dailySummaryHour: s.daily_summary_hour,
+        legalName: s.legal_name,
+        taxId: s.tax_id,
+        vatRegistered: s.vat_registered,
+        vatRateBp: s.vat_rate_bp,
+        creditAlerts: s.credit_alerts,
       };
     });
   }
 
   async updateSettings(
     auth: AuthCtx,
-    input: Partial<{ tenantName: string; cashAlertSatang: number; varianceAlertPercent: string; dailySummaryHour: number | null }>,
+    input: Partial<{
+      tenantName: string;
+      cashAlertSatang: number;
+      varianceAlertPercent: string;
+      dailySummaryHour: number | null;
+      legalName: string | null;
+      taxId: string | null;
+      vatRegistered: boolean;
+      vatRateBp: number;
+      creditAlerts: boolean;
+    }>,
   ) {
     await this.db.withTenant(auth, async (tx) => {
       if (input.tenantName) await tx.query('UPDATE tenants SET name = $1', [input.tenantName]);
@@ -241,12 +278,24 @@ export class CatalogService {
            cash_alert_satang = coalesce($1, cash_alert_satang),
            variance_alert_percent = coalesce($2::numeric, variance_alert_percent),
            daily_summary_hour = CASE WHEN $3::boolean THEN $4 ELSE daily_summary_hour END,
+           legal_name = CASE WHEN $5::boolean THEN $6 ELSE legal_name END,
+           tax_id = CASE WHEN $7::boolean THEN $8 ELSE tax_id END,
+           vat_registered = coalesce($9, vat_registered),
+           vat_rate_bp = coalesce($10, vat_rate_bp),
+           credit_alerts = coalesce($11, credit_alerts),
            updated_at = now()`,
         [
           input.cashAlertSatang ?? null,
           input.varianceAlertPercent ?? null,
           input.dailySummaryHour !== undefined,
           input.dailySummaryHour ?? null,
+          input.legalName !== undefined,
+          input.legalName ?? null,
+          input.taxId !== undefined,
+          input.taxId ?? null,
+          input.vatRegistered ?? null,
+          input.vatRateBp ?? null,
+          input.creditAlerts ?? null,
         ],
       );
     });
