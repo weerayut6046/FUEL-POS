@@ -29,6 +29,7 @@ export class FakeLine implements LineClient {
 }
 
 export class MemoryStorage implements PhotoStorage {
+  readonly kind = 'memory';
   files = new Map<string, Buffer>();
   async put(key: string, data: Buffer) {
     this.files.set(key, data);
@@ -58,7 +59,10 @@ export function testConfig(): AppConfig {
     port: 0,
     host: '127.0.0.1',
     databaseUrl: APP_URL,
+    photoStorage: 'local',
     photoDir: '/nonexistent',
+    photoS3Prefix: 'photos/',
+    s3: null,
     sessionDays: 30,
     corsOrigins: true,
     line: { channelAccessToken: 'test-token', channelSecret: 'test-secret' },

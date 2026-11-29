@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- เรียก API บนคลาวด์ (template ของ Flutter ใส่ไว้เฉพาะโหมด debug) -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="ระบบปั๊มน้ำมัน"
         android:name="${applicationName}"

@@ -10,7 +10,8 @@ npm run build
 npm run migrate
 npm run seed:demo                          # ปั๊มเดโม รหัส "demo" รหัสผ่าน 1234
 npm start                                  # http://localhost:8080/api/v1
-npm test                                   # ต้องมีฐานข้อมูล fuel_saas_test
+npm test                                   # ต้องมีฐานข้อมูล fuel_saas_test (TEST_S3_ENDPOINT=... เพื่อทดสอบ S3)
+npm run backup -- --drill                  # ซ้อมกู้ไฟล์สำรองล่าสุด
 ```
 
 | โฟลเดอร์ | เนื้อหา |
@@ -22,5 +23,8 @@ npm test                                   # ต้องมีฐานข้�
 | `src/stock` | วัดถัง รับน้ำมัน เทียบยอด · `calibration.ts` · `reconciliation.ts` |
 | `src/dashboard` | Dashboard + ข้อความสรุปประจำวัน |
 | `src/notify` | LINE OA: outbox · worker · webhook เชื่อมด้วยรหัส 6 หลัก |
-| `src/photos` | รูปมิเตอร์/ใบส่ง (`PhotoStorage`) |
-| `test/` | `tenant-isolation` · `shifts` · `stock` · `units` |
+| `src/photos` | รูปมิเตอร์/ใบส่ง — ดิสก์หรือ S3 (`src/common/s3.ts`) |
+| `src/reports` | ผลการใช้ระบบก่อน/หลัง + ด่าน 2 (`pilot-calc.ts` ฟังก์ชันล้วน) |
+| `src/ops` | สำรองข้อมูล (pg_dump → ดิสก์/S3) · ซ้อมกู้ข้อมูล |
+| `Dockerfile` | image สำหรับใช้จริง (API + งานสำรองข้อมูล) — ดู `deploy/` |
+| `test/` | `tenant-isolation` · `shifts` · `stock` · `pilot` · `ops` (สำรอง/ซ้อมกู้/S3) · `units` |

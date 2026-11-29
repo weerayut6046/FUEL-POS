@@ -9,7 +9,7 @@
 > ปิดกะหน้าลาน · สต็อกน้ำมันในถัง · Dashboard เจ้าของ + LINE OA · ตั้งค่าสาขาและผู้ใช้
 > หลายลูกค้าในระบบเดียว แยกข้อมูลด้วย PostgreSQL Row-Level Security · แอป Flutter ใช้ได้ทุกจอและออฟไลน์ได้
 >
-> `apps/cloud-api` (NestJS + PostgreSQL) · `apps/station_app` (Flutter) — 📖 **[อ่านเอกสาร →](./docs/06-saas-cloud.md)**
+> `apps/cloud-api` (NestJS + PostgreSQL) · `apps/station_app` (Flutter) — 📖 **[อ่านเอกสาร →](./docs/06-saas-cloud.md)** · 🚀 **[ติดตั้งที่ปั๊มนำร่อง →](./docs/07-pilot-deploy.md)**
 
 ---
 
@@ -91,6 +91,7 @@ npm start
 | [4. ติดตั้งบน Windows](./docs/04-install-windows.md) | 3 วิธีติดตั้ง · การตั้งค่า · สำรองข้อมูล · แก้ปัญหา |
 | [5. สถาปัตยกรรม](./docs/05-architecture.md) | โครงสร้างโค้ดและเหตุผลเบื้องหลังการออกแบบ |
 | [6. ระบบคลาวด์ (SaaS)](./docs/06-saas-cloud.md) | MVP ปิดกะ · สต็อกถัง · Dashboard · ตั้งค่า — multi-tenant · แอป Flutter · ออฟไลน์ |
+| [7. ติดตั้งใช้จริงที่ปั๊มนำร่อง](./docs/07-pilot-deploy.md) | Docker + HTTPS · S3 · สำรอง/ซ้อมกู้ข้อมูล · LINE OA · APK · วัดผลก่อน/หลัง (ด่าน 2) |
 
 ---
 

@@ -8,6 +8,7 @@ import { AuthCtx, AuthedRequest, CurrentAuth } from '../auth/auth-context.js';
 import { sha256Hex } from '../auth/crypto.js';
 import { badRequest, conflict, notFound } from '../common/errors.js';
 import { parse, uuid } from '../common/validation.js';
+import { S3Bucket } from '../common/s3.js';
 import type { AppConfig } from '../config.js';
 import { Db, maybeOne } from '../db/db.js';
 
@@ -16,15 +17,18 @@ export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 /**
- * ที่เก็บไฟล์ — ตอนนี้เก็บบนดิสก์ (โฟลเดอร์แยกตามลูกค้า)
- * ใช้งานจริงบนคลาวด์ให้เปลี่ยนเป็น object storage (S3/GCS) ที่ implement interface เดียวกัน
+ * ที่เก็บไฟล์รูป — ดิสก์ (ใช้ตอนพัฒนา) หรือ S3 (ใช้งานจริง: ไฟล์ไม่หายเมื่อสร้างเครื่องใหม่ และเข้ารหัสที่ผู้ให้บริการ)
+ * key ขึ้นต้นด้วย tenant_id เสมอ ไฟล์ของแต่ละลูกค้าจึงแยกโฟลเดอร์กัน
  */
 export interface PhotoStorage {
-  put(key: string, data: Buffer): Promise<void>;
+  readonly kind: string;
+  put(key: string, data: Buffer, contentType: string): Promise<void>;
   get(key: string): Promise<Buffer>;
 }
 
 export class LocalDiskStorage implements PhotoStorage {
+  readonly kind = 'local';
+
   constructor(private readonly root: string) {}
 
   private path(key: string): string {
@@ -44,9 +48,30 @@ export class LocalDiskStorage implements PhotoStorage {
   }
 }
 
+export class S3PhotoStorage implements PhotoStorage {
+  readonly kind = 's3';
+
+  constructor(
+    private readonly bucket: S3Bucket,
+    private readonly prefix: string,
+  ) {}
+
+  put(key: string, data: Buffer, contentType: string): Promise<void> {
+    return this.bucket.put(this.prefix + key, data, contentType);
+  }
+
+  get(key: string): Promise<Buffer> {
+    return this.bucket.get(this.prefix + key);
+  }
+}
+
 export const PHOTO_STORAGE = Symbol('PHOTO_STORAGE');
 
 export function createStorage(config: AppConfig): PhotoStorage {
+  if (config.photoStorage === 's3') {
+    if (!config.s3) throw new Error('PHOTO_STORAGE=s3 ต้องตั้งค่า S3_BUCKET');
+    return new S3PhotoStorage(new S3Bucket(config.s3), config.photoS3Prefix);
+  }
   return new LocalDiskStorage(config.photoDir);
 }
 
@@ -76,7 +101,7 @@ export class PhotosService {
       }
       const now = new Date();
       const key = `${auth.tenantId}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${id}.${EXT[contentType]}`;
-      await this.storage.put(key, data);
+      await this.storage.put(key, data, contentType);
       await tx.query(
         `INSERT INTO photos (id, tenant_id, storage_key, content_type, size_bytes, sha256, uploaded_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7)`,

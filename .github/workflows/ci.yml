@@ -38,8 +38,15 @@ jobs:
         ports: ['5432:5432']
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      # S3 จำลอง สำหรับทดสอบที่เก็บรูปและไฟล์สำรอง
+      s3:
+        image: adobe/s3mock:latest
+        env:
+          COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: fuel-test
+        ports: ['9090:9090']
     env:
       PGPASSWORD: postgres
+      TEST_S3_ENDPOINT: http://localhost:9090
     steps:
       - uses: actions/checkout@v4
 
@@ -54,9 +61,38 @@ jobs:
       - name: ติดตั้งไลบรารี
         run: npm ci
 
-      # ชุดทดสอบรวมการยืนยันว่าลูกค้ารายหนึ่งมองไม่เห็นข้อมูลอีกราย (RLS)
+      - name: เครื่องมือสำรองข้อมูล (pg_dump)
+        run: pg_dump --version
+
+      # ชุดทดสอบรวมการยืนยันว่าลูกค้ารายหนึ่งมองไม่เห็นข้อมูลอีกราย (RLS) และซ้อมกู้ข้อมูล
       - name: รันชุดทดสอบ
         run: npm run test:cloud
+
+  docker-images:
+    name: Docker images (API + เว็บ)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build API
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/cloud-api/Dockerfile
+          push: false
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - name: Build เว็บ
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/station_app/Dockerfile
+          push: false
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: ตรวจ docker compose
+        working-directory: deploy
+        run: cp .env.example .env && docker compose config --quiet
 
   station-app:
     name: แอป Flutter
@@ -84,3 +120,52 @@ jobs:
 
       - name: สร้างเว็บ
         run: flutter build web --release --no-web-resources-cdn
+
+  android-apk:
+    name: แอป Android (APK)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/station_app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      # ถ้าตั้ง secrets ไว้จะเซ็นด้วยกุญแจของปั๊ม ไม่ตั้ง = debug key (ติดตั้งทดลองได้)
+      - name: กุญแจเซ็นแอป
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/upload.jks
+            printf 'storeFile=upload.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+            echo "เซ็นด้วยกุญแจจาก secrets"
+          else
+            echo "ไม่มี ANDROID_KEYSTORE_BASE64 — เซ็นด้วย debug key"
+          fi
+
+      # API_URL ตั้งได้ที่ Settings → Variables ของ repo (เช่น https://app.example.co.th/api/v1)
+      - name: สร้าง APK
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: flutter build apk --release ${API_URL:+--dart-define=API_URL=$API_URL}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fuel-station-apk
+          path: apps/station_app/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30

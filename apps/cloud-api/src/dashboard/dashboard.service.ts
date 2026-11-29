@@ -179,6 +179,8 @@ export class DashboardService {
     const { today } = await tenantNow(tx);
     const bn = (id: string) => branchNames.get(id) ?? '';
 
+    alerts.push(...(await this.setupChecklist(tx, branchIds, bn)));
+
     for (const t of await tankStatuses(tx, branchIds)) {
       if (t.belowReorder) {
         alerts.push({
@@ -241,6 +243,47 @@ export class DashboardService {
     }
     const order = { critical: 0, warning: 1, info: 2 };
     return alerts.sort((a, b) => order[a.severity] - order[b.severity]);
+  }
+
+  /**
+   * รายการตั้งค่าที่ยังขาด — ใช้ตอนติดตั้งที่ปั๊มใหม่ (ค่าติดตั้งครั้งแรกในแผนครอบคลุมงานเหล่านี้)
+   * หายไปเองเมื่อตั้งค่าครบ
+   */
+  async setupChecklist(tx: Tx, branchIds: string[], bn: (id: string) => string): Promise<Alert[]> {
+    const out: Alert[] = [];
+    const add = (branchId: string, message: string, refId?: string) =>
+      out.push({ kind: 'setup', severity: 'warning', message: `${bn(branchId)}: ${message}`, branchId, ...(refId ? { refId } : {}) });
+    for (const branchId of branchIds) {
+      const c = await one<{ tanks: number; uncalibrated: { id: string; name: string }[] | null; nozzles: number; unpriced: string[] | null; staff: number }>(
+        tx,
+        `SELECT
+           (SELECT count(*)::int FROM tanks WHERE branch_id = $1 AND active) AS tanks,
+           (SELECT json_agg(json_build_object('id', t.id, 'name', t.name)) FROM tanks t
+              WHERE t.branch_id = $1 AND t.active AND NOT EXISTS (SELECT 1 FROM tank_calibrations c WHERE c.tank_id = t.id)) AS uncalibrated,
+           (SELECT count(*)::int FROM nozzles WHERE branch_id = $1 AND active) AS nozzles,
+           (SELECT array_agg(DISTINCT f.name) FROM nozzles n JOIN fuel_types f ON f.id = n.fuel_type_id
+              WHERE n.branch_id = $1 AND n.active
+                AND NOT EXISTS (SELECT 1 FROM fuel_prices p WHERE p.branch_id = $1 AND p.fuel_type_id = n.fuel_type_id AND p.effective_at <= now())) AS unpriced,
+           (SELECT count(*)::int FROM users u WHERE u.active AND u.role = 'staff'
+              AND EXISTS (SELECT 1 FROM user_branches ub WHERE ub.user_id = u.id AND ub.branch_id = $1)) AS staff`,
+        [branchId],
+      );
+      if (c.tanks === 0) add(branchId, 'ยังไม่ได้เพิ่มถังน้ำมัน (ตั้งค่า → ถังและตารางแปลง)');
+      for (const t of c.uncalibrated ?? []) add(branchId, `${t.name} ยังไม่มีตารางแปลงระดับเป็นลิตร — วัดถังไม่ได้`, t.id);
+      if (c.nozzles === 0) add(branchId, 'ยังไม่ได้เพิ่มหัวจ่าย (ตั้งค่า → หัวจ่าย)');
+      if (c.unpriced?.length) add(branchId, `ยังไม่ได้ตั้งราคา ${c.unpriced.join(', ')} — เปิดกะไม่ได้`);
+      if (c.staff === 0) add(branchId, 'ยังไม่มีบัญชีพนักงานหน้าลาน (ตั้งค่า → ผู้ใช้และสิทธิ์)');
+    }
+    const line = await one<{ n: number }>(tx, 'SELECT count(*)::int AS n FROM line_recipients WHERE active');
+    if (line.n === 0 && branchIds[0]) {
+      out.push({
+        kind: 'setup',
+        severity: 'info',
+        message: 'ยังไม่ได้เชื่อม LINE — จะไม่ได้รับแจ้งเตือนเงินขาดเกินและน้ำมันใกล้หมด (ตั้งค่า → แจ้งเตือนทาง LINE)',
+        branchId: branchIds[0],
+      });
+    }
+    return out;
   }
 
   /** ข้อความสรุปประจำวันสำหรับส่ง LINE */

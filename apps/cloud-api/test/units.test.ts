@@ -145,3 +145,17 @@ describe('เทียบยอดถัง', () => {
     assert.equal(percentString(1, 3), '33.33');
   });
 });
+
+describe('ค่าตั้ง S3 จากตัวแปรสภาพแวดล้อม', () => {
+  test('ค่าว่างจาก docker compose นับเป็นไม่ได้ตั้ง', async () => {
+    const { s3SettingsFromEnv } = await import('../src/common/s3.js');
+    assert.equal(s3SettingsFromEnv({ S3_BUCKET: '' }), null);
+    const minio = s3SettingsFromEnv({ S3_BUCKET: 'b', S3_ENDPOINT: 'http://s3:9090', S3_FORCE_PATH_STYLE: '', S3_SSE: '' })!;
+    assert.equal(minio.forcePathStyle, true);
+    assert.equal(minio.sse, null);
+    const aws = s3SettingsFromEnv({ S3_BUCKET: 'b', S3_ENDPOINT: '', S3_FORCE_PATH_STYLE: '', S3_SSE: '' })!;
+    assert.equal(aws.endpoint, null);
+    assert.equal(aws.forcePathStyle, false);
+    assert.equal(aws.sse, 'AES256');
+  });
+});

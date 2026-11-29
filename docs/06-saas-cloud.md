@@ -102,7 +102,10 @@ npm run tenant:create -w @fuel-pos/cloud-api -- \
 | `DATABASE_URL` | `postgres://fuel_app:fuel_app@localhost:5432/fuel_saas` | ต่อด้วยบทบาท `fuel_app` (**ห้าม**ใช้บทบาทเจ้าของตาราง ไม่งั้น RLS ไม่มีผล) |
 | `MIGRATION_DATABASE_URL` | `postgres://fuel_owner:fuel_owner@localhost:5432/fuel_saas` | ใช้รัน migration เท่านั้น |
 | `PORT` / `HOST` | `8080` / `0.0.0.0` | |
-| `PHOTO_DIR` | `./data/photos` | ที่เก็บรูป (แยกโฟลเดอร์ตามลูกค้า) |
+| `PHOTO_STORAGE` | `local` | `local` = ดิสก์ (`PHOTO_DIR`) · `s3` = object storage (ใช้งานจริง) |
+| `PHOTO_DIR` | `./data/photos` | ที่เก็บรูปเมื่อใช้ `local` (แยกโฟลเดอร์ตามลูกค้า) |
+| `S3_BUCKET` `S3_REGION` `S3_ENDPOINT` `S3_ACCESS_KEY_ID` `S3_SECRET_ACCESS_KEY` | — | S3 / R2 / Spaces / MinIO · `S3_SSE` (ค่าเริ่มต้น AES256 บน AWS) · `PHOTO_S3_PREFIX` (`photos/`) |
+| `BACKUP_DATABASE_URL` `BACKUP_DIR` `BACKUP_HOUR` `BACKUP_KEEP_DAYS` `BACKUP_S3_PREFIX` | — | งานสำรองข้อมูล `scripts/backup.ts` (ต้องใช้บทบาท `fuel_owner`) |
 | `SESSION_DAYS` | `30` | อายุ token (ยาวพอให้แอปใช้ออฟไลน์ข้ามวัน) |
 | `CORS_ORIGINS` | `*` | ใส่โดเมนของแอปเว็บเมื่อใช้งานจริง |
 | `LINE_CHANNEL_ACCESS_TOKEN` | — | token ของ LINE OA ของระบบ (ไม่ตั้ง = บันทึกข้อความแต่ไม่ส่ง) |
@@ -131,7 +134,8 @@ npm run tenant:create -w @fuel-pos/cloud-api -- \
 | ตั้งค่า | `GET/POST/PATCH /branches` · `GET /branches/:id/setup` (ชุดข้อมูลสำหรับออฟไลน์) · `/fuel-types` · `GET/POST /branches/:id/prices` · `/branches/:id/tanks` · `PATCH /tanks/:id` · `GET/PUT /tanks/:id/calibration` · `/branches/:id/nozzles` · `PATCH /nozzles/:id` · `/users` · `GET/PATCH /settings` · `GET /audit-log` |
 | ปิดกะ | `GET/POST /branches/:id/shifts` · `GET /shifts/:id` · `POST /shifts/:id/readings` · `POST /shifts/:id/pump-tests` · `POST /shifts/:id/collections` · `PUT /shifts/:id/nozzles/:nozzleId/attendant` · `POST /shifts/:id/submit` · `/approve` · `/reopen` |
 | สต็อก | `GET /branches/:id/tank-status` · `GET/POST /tanks/:id/dips` · `GET /branches/:id/deliveries` · `POST /deliveries` · `GET /branches/:id/tank-reconciliation` |
-| Dashboard | `GET /dashboard?from&to&branchId` |
+| Dashboard | `GET /dashboard?from&to&branchId` (รวมรายการตั้งค่าที่ยังขาด) |
+| ผลการใช้ระบบ | `GET/PUT /branches/:id/pilot-baseline` · `GET /branches/:id/pilot-report?from&to` |
 | รูป | `PUT /photos/:id` (body = ไบต์รูป) · `GET /photos/:id` |
 | LINE | `POST /line/link-codes` · `GET /line/recipients` · `PATCH /line/recipients/:id` · `POST /line/test` · `GET /line/notifications` · `POST /line/webhook` |
 
@@ -161,16 +165,18 @@ npm run tenant:create -w @fuel-pos/cloud-api -- \
 | ร้านค้า · พนักงาน (ตารางกะ ลงเวลา คอมมิชชัน) · สมาชิก | 3 | |
 | เชื่อมตู้จ่ายและ ATG อัตโนมัติ | 3 | ใช้ `packages/pump-core` เป็นฐาน ส่งเข้า API ชุดเดียวกัน |
 | พิมพ์ใบเสร็จ Bluetooth | — | เหตุผลหนึ่งที่เลือก Flutter — ยังไม่ได้ทำใน MVP |
-| ที่เก็บรูปบน S3/GCS | — | มี interface `PhotoStorage` แล้ว ตอนนี้เก็บบนดิสก์ |
 | PDPA: สัญญาประมวลผลข้อมูล · ลบข้อมูลเมื่อเลิกใช้ | — | ข้อมูลแยกด้วย `tenant_id` ทุกตาราง ลบทั้งลูกค้าได้ด้วยบทบาท `fuel_owner` · ยังไม่มีสคริปต์ลบและเอกสารสัญญา |
+
+ติดตั้งใช้จริง (Docker · HTTPS · S3 · สำรองข้อมูลอัตโนมัติ · APK · รายงานก่อน/หลัง): ดู [7. ติดตั้งใช้จริงที่ปั๊มนำร่อง](./07-pilot-deploy.md)
 
 ---
 
 ## ชุดทดสอบ
 
 ```bash
-npm run test:cloud                  # API 50 รายการ (ต้องมี PostgreSQL + db-init.sql)
+npm run test:cloud                  # API 64 รายการ (ต้องมี PostgreSQL + db-init.sql · ตั้ง TEST_S3_ENDPOINT เพื่อทดสอบ S3)
 cd apps/station_app && flutter test # แอป: สูตรคำนวณตรงกับเซิร์ฟเวอร์ · โมเดลกะออฟไลน์
 ```
 
-CI (`.github/workflows/ci.yml`) รันทั้ง 3 ส่วน: POS เดิม · API กับ PostgreSQL จริง · แอป Flutter (analyze + test + build เว็บ)
+CI (`.github/workflows/ci.yml`): POS เดิม · API กับ PostgreSQL + S3 จำลอง · Docker images · แอป Flutter (analyze/test/build เว็บ) · APK Android
+ออกรุ่น (`.github/workflows/release.yml`): ติด tag `v*` → image ขึ้น GHCR + APK ใน GitHub Release

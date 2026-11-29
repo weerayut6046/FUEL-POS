@@ -5,11 +5,17 @@
  * MIGRATION_DATABASE_URL ต่อด้วยบทบาท fuel_owner ใช้รัน migration เท่านั้น
  */
 
+import { S3Settings, s3SettingsFromEnv } from './common/s3.js';
+
 export interface AppConfig {
   port: number;
   host: string;
   databaseUrl: string;
+  /** local = ดิสก์ (PHOTO_DIR) · s3 = object storage (S3_*) */
+  photoStorage: 'local' | 's3';
   photoDir: string;
+  photoS3Prefix: string;
+  s3: S3Settings | null;
   /** อายุ token เข้าสู่ระบบ (วัน) — ยาวพอให้แอปหน้าลานใช้ออฟไลน์ได้ข้ามวัน */
   sessionDays: number;
   corsOrigins: string[] | true;
@@ -34,7 +40,10 @@ export function loadConfig(): AppConfig {
     port: Number(env('PORT', '8080')),
     host: env('HOST', '0.0.0.0'),
     databaseUrl: env('DATABASE_URL', 'postgres://fuel_app:fuel_app@localhost:5432/fuel_saas'),
+    photoStorage: env('PHOTO_STORAGE', 'local') === 's3' ? 's3' : 'local',
     photoDir: env('PHOTO_DIR', './data/photos'),
+    photoS3Prefix: env('PHOTO_S3_PREFIX', 'photos/'),
+    s3: s3SettingsFromEnv(),
     sessionDays: Number(env('SESSION_DAYS', '30')),
     corsOrigins: cors === '*' ? true : cors.split(',').map((s) => s.trim()),
     line: {

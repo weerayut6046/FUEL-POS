@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/responsive.dart';
@@ -64,6 +65,13 @@ class SettingsScreen extends ConsumerWidget {
                   subtitle: Text(s.isOwner ? 'เจ้าของ · ผู้จัดการ · พนักงาน' : 'พนักงานหน้าลานในสาขาของคุณ'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => open(const UsersPage()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.compare_arrows),
+                  title: const Text('ผลการใช้ระบบ (ก่อน/หลัง)'),
+                  subtitle: const Text('ตัวเลขจากสมุดเทียบกับระบบ · นับวันปิดกะด้วยระบบต่อเนื่อง'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.go('/pilot'),
                 ),
                 ListTile(
                   leading: const Icon(Icons.chat_outlined),

@@ -1,0 +1,99 @@
+name: ออกรุ่น (Release)
+
+# ติด tag เช่น v0.2.0 แล้ว push → build image ขึ้น GHCR + APK แนบใน GitHub Release
+#   git tag v0.2.0 && git push origin v0.2.0
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  images:
+    name: Docker images → GHCR
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: ชื่อ image
+        id: names
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          version="${GITHUB_REF_NAME}"
+          [ "$GITHUB_REF_TYPE" = tag ] || version="sha-${GITHUB_SHA::7}"
+          echo "api=ghcr.io/$owner/fuel-saas-api" >> "$GITHUB_OUTPUT"
+          echo "web=ghcr.io/$owner/fuel-saas-web" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/cloud-api/Dockerfile
+          push: true
+          tags: ${{ steps.names.outputs.api }}:${{ steps.names.outputs.version }},${{ steps.names.outputs.api }}:latest
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/station_app/Dockerfile
+          push: true
+          tags: ${{ steps.names.outputs.web }}:${{ steps.names.outputs.version }},${{ steps.names.outputs.web }}:latest
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+  apk:
+    name: APK → GitHub Release
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/station_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: กุญแจเซ็นแอป
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/upload.jks
+            printf 'storeFile=upload.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+          else
+            echo "::warning::ไม่มี ANDROID_KEYSTORE_BASE64 — APK รุ่นนี้เซ็นด้วย debug key"
+          fi
+      - name: สร้าง APK
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          flutter build apk --release ${API_URL:+--dart-define=API_URL=$API_URL}
+          cp build/app/outputs/flutter-apk/app-release.apk "fuel-station-${GITHUB_REF_NAME//\//-}.apk"
+      - name: แนบใน GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "ดูวิธีติดตั้งที่ docs/07-pilot-deploy.md"
+          gh release upload "$GITHUB_REF_NAME" fuel-station-*.apk --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fuel-station-apk
+          path: apps/station_app/fuel-station-*.apk

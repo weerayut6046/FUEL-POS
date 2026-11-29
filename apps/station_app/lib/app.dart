@@ -8,6 +8,7 @@ import 'core/session.dart';
 import 'features/auth/login_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
 import 'features/home/home_shell.dart';
+import 'features/pilot/pilot_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/shifts/shift_list_screen.dart';
 import 'features/shifts/shift_screen.dart';
@@ -53,6 +54,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state, child) => HomeShell(location: state.matchedLocation, child: child),
         routes: [
           GoRoute(path: '/dashboard', builder: (_, _) => const DashboardScreen()),
+          GoRoute(path: '/pilot', builder: (_, _) => const PilotScreen()),
           GoRoute(path: '/shifts', builder: (_, _) => const ShiftListScreen()),
           GoRoute(path: '/shifts/:id', builder: (_, st) => ShiftScreen(shiftId: st.pathParameters['id']!)),
           GoRoute(path: '/stock', builder: (_, _) => const StockScreen()),

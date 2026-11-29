@@ -57,6 +57,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           selected: {_range},
           onSelectionChanged: (v) => setState(() => _range = v.first),
         ),
+        OutlinedButton.icon(
+          onPressed: () => context.go('/pilot'),
+          icon: const Icon(Icons.compare_arrows),
+          label: const Text('ผลการใช้ระบบ (ก่อน/หลัง)'),
+        ),
         if (session.branches.length > 1)
           DropdownButton<String?>(
             value: _branchId,
@@ -212,11 +217,15 @@ class _Cards {
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(
-                      switch (a['severity']) { 'critical' => Icons.error, 'warning' => Icons.warning_amber_rounded, _ => Icons.info_outline },
+                      a['kind'] == 'setup'
+                          ? Icons.checklist
+                          : switch (a['severity']) { 'critical' => Icons.error, 'warning' => Icons.warning_amber_rounded, _ => Icons.info_outline },
                       color: switch (a['severity']) { 'critical' => scheme.error, 'warning' => Colors.orange.shade800, _ => scheme.primary },
                     ),
                     title: Text(a['message'] as String),
-                    onTap: a['kind'] == 'pending_approval' || a['kind'] == 'stale_shift'
+                    onTap: a['kind'] == 'setup'
+                        ? () => context.go('/settings')
+                        : a['kind'] == 'pending_approval' || a['kind'] == 'stale_shift'
                         ? () => context.go('/shifts/${a['refId']}')
                         : (a['kind'] as String).contains('dip') || a['kind'] == 'reorder' || a['kind'] == 'variance'
                             ? () => context.go('/stock')

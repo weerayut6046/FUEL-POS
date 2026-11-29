@@ -184,6 +184,8 @@ async function main() {
         }
         if (last) break; // กะสุดท้ายเปิดค้างไว้
         const expected: Record<string, number> = { somchai: 0, somsri: 0 };
+        // จำลองว่าพนักงานเริ่มจดปลายกะ 8–25 นาทีก่อนส่งปิดกะ (ใช้ในรายงานเวลาปิดกะ)
+        const closeStartedAt = new Date(Date.now() - (8 + Math.round(rand() * 17)) * 60_000).toISOString();
         for (const n of nozzles) {
           const t = tanks[n.tank]!;
           const share = nozzles.filter((x) => x.tank === n.tank).length;
@@ -191,7 +193,13 @@ async function main() {
           n.meter = (Math.round(n.meter * 1000) + milli) / 1000;
           t.level -= milli / 1000;
           expected[n.attendant]! += amountSatang(milli, t.def.price);
-          await call('POST', `/shifts/${shiftId}/readings`, token, { id: randomUUID(), nozzleId: n.id, kind: 'close', reading: n.meter.toFixed(3) });
+          await call('POST', `/shifts/${shiftId}/readings`, token, {
+            id: randomUUID(),
+            nozzleId: n.id,
+            kind: 'close',
+            reading: n.meter.toFixed(3),
+            deviceAt: closeStartedAt,
+          });
         }
         for (const who of ['somchai', 'somsri'] as const) {
           const total = expected[who]!;

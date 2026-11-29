@@ -1,0 +1,32 @@
+# Caddy: HTTPS อัตโนมัติ (Let's Encrypt) + เสิร์ฟแอปเว็บ + ส่งต่อ /api ไปยัง API
+# SITE_ADDRESS = โดเมนของระบบ เช่น app.example.co.th (ทดสอบในเครื่องใช้ :80)
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# API และ LINE webhook
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	# แอปเว็บ (Flutter) — เส้นทางที่ไม่ใช่ไฟล์ส่งไปที่ index.html
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+		@nocache path / /index.html /flutter_service_worker.js /flutter_bootstrap.js /version.json
+		header @nocache Cache-Control "no-cache"
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

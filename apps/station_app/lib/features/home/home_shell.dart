@@ -30,7 +30,9 @@ class HomeShell extends ConsumerWidget {
       const _Dest('/stock', 'สต็อกถัง', Icons.propane_tank_outlined, Icons.propane_tank),
       const _Dest('/settings', 'ตั้งค่า', Icons.settings_outlined, Icons.settings),
     ];
-    var index = dests.indexWhere((d) => location == d.path || location.startsWith('${d.path}/'));
+    // หน้ารายงานผลการใช้ระบบอยู่ใต้เมนูภาพรวม
+    final loc = location == '/pilot' ? '/dashboard' : location;
+    var index = dests.indexWhere((d) => loc == d.path || loc.startsWith('${d.path}/'));
     if (index < 0) index = 0;
 
     final body = session.branchId == null && location != '/settings' && location != '/sync' && location != '/dashboard'

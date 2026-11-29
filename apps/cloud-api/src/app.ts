@@ -14,6 +14,7 @@ import { DashboardController } from './dashboard/dashboard.controller.js';
 import { DashboardService } from './dashboard/dashboard.service.js';
 import { Db } from './db/db.js';
 import { HttpLineClient, LINE_CLIENT, LineClient, LineController, NotifyWorker } from './notify/line.js';
+import { PilotController, PilotService } from './reports/pilot.js';
 import { createStorage, MAX_PHOTO_BYTES, PHOTO_STORAGE, PHOTO_TYPES, PhotosController, PhotosService, PhotoStorage } from './photos/photos.js';
 import { CatalogService } from './settings/catalog.service.js';
 import { EquipmentService } from './settings/equipment.service.js';
@@ -56,6 +57,7 @@ class AppModule {
         DashboardController,
         PhotosController,
         LineController,
+        PilotController,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -73,6 +75,7 @@ class AppModule {
         DashboardService,
         PhotosService,
         NotifyWorker,
+        PilotService,
       ],
     };
   }

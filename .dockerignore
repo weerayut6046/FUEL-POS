@@ -1,0 +1,12 @@
+.git
+**/node_modules
+**/dist
+**/dist-test
+**/*.tsbuildinfo
+**/.dart_tool
+apps/station_app/build
+apps/desktop/release
+data
+deploy/.env
+deploy/backups
+**/*.log

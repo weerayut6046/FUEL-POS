@@ -4,6 +4,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// ข้อผิดพลาดจาก API — message เป็นภาษาไทยจากเซิร์ฟเวอร์ แสดงให้ผู้ใช้ได้เลย
 class ApiException implements Exception {
@@ -33,7 +34,15 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-const defaultApiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://localhost:8080/api/v1');
+const _apiUrlDefine = String.fromEnvironment('API_URL');
+
+/// ที่อยู่ API เริ่มต้น: ค่าที่กำหนดตอน build (--dart-define=API_URL=...)
+/// ถ้าไม่กำหนดและเป็นเว็บ → ใช้โดเมนเดียวกับหน้าเว็บ (ติดตั้งคู่กันหลัง reverse proxy)
+String get defaultApiUrl {
+  if (_apiUrlDefine.isNotEmpty) return _apiUrlDefine;
+  if (kIsWeb) return '${Uri.base.origin}/api/v1';
+  return 'http://localhost:8080/api/v1';
+}
 
 class ApiClient {
   ApiClient({required this.baseUrl, this.token})
