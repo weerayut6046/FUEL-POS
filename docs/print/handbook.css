@@ -1,0 +1,84 @@
+/* สไตล์ร่วมของคู่มือฉบับพิมพ์ (A4) — ใช้กับ staff-handbook.html และ owner-handbook.html */
+@font-face { font-family: Sarabun; src: url(../../apps/station_app/assets/fonts/Sarabun-Regular.ttf); font-weight: 400; }
+@font-face { font-family: Sarabun; src: url(../../apps/station_app/assets/fonts/Sarabun-Medium.ttf); font-weight: 500; }
+@font-face { font-family: Sarabun; src: url(../../apps/station_app/assets/fonts/Sarabun-SemiBold.ttf); font-weight: 600; }
+@font-face { font-family: Sarabun; src: url(../../apps/station_app/assets/fonts/Sarabun-Bold.ttf); font-weight: 700; }
+
+@page {
+  size: A4;
+  margin: 13mm 14mm 16mm;
+  @bottom-left { content: ""; font: 8.5pt Sarabun; color: #666; }
+  @bottom-right { content: "หน้า " counter(page) " / " counter(pages); font: 8.5pt Sarabun; color: #666; }
+}
+@page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
+
+:root { --ink: #111; --muted: #555; --line: #bbb; --soft: #f1f3f6; --accent: #0b4f94; --warn: #9a3d00; }
+* { box-sizing: border-box; }
+html { font-family: Sarabun, sans-serif; font-size: 12.5pt; line-height: 1.5; color: var(--ink); background: #fff;
+       -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; }
+/* line-height ต้องพอให้สระ/วรรณยุกต์ด้านบนอยู่ในกล่องบรรทัด ไม่งั้น Chromium วาดเศษหัวข้อไว้ท้ายหน้าก่อน */
+h1, h2, h3 { line-height: 1.5; margin: 0; }
+h1 { font-size: 24pt; font-weight: 700; }
+h2 { font-size: 17pt; font-weight: 700; color: var(--accent); border-bottom: 2px solid var(--accent); padding: 1mm 0 1.5mm; margin: 0 0 4mm; }
+h3 { font-size: 13.5pt; font-weight: 700; margin: 5mm 0 2mm; }
+p { margin: 0 0 2.5mm; }
+b, strong { font-weight: 700; }
+.ui { font-weight: 600; background: var(--soft); border: 1px solid #c9ced6; border-radius: 1.2mm; padding: 0 1.4mm; white-space: nowrap; }
+.muted { color: var(--muted); }
+.page { break-before: page; }
+.avoid { break-inside: avoid; }
+
+/* หน้า 1: บัตรขั้นตอน */
+.card-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid var(--ink); padding-bottom: 2.5mm; margin-bottom: 4mm; }
+.card-head .sub { font-size: 11pt; color: var(--muted); text-align: right; }
+.fill { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 8mm; border: 1.5px solid var(--ink); border-radius: 2mm; padding: 3mm 4mm; margin-bottom: 4mm; font-size: 11.5pt; }
+.fill div { white-space: nowrap; }
+.fill .blank { display: inline-block; border-bottom: 1px dotted #333; min-width: 38mm; height: 5mm; vertical-align: bottom; }
+.fill .wide { grid-column: 1 / -1; }
+.fill .wide .blank { min-width: 120mm; }
+.phase { font-size: 11pt; font-weight: 700; letter-spacing: .5px; color: #fff; background: var(--ink); display: inline-block; padding: 0.3mm 3mm; border-radius: 1mm; margin: 2.5mm 0 1.5mm; }
+ol.big { list-style: none; counter-reset: s; padding: 0; margin: 0; }
+ol.big li { counter-increment: s; position: relative; padding: 1.2mm 0 1.2mm 12mm; font-size: 13pt; line-height: 1.45; border-bottom: 1px solid #ddd; }
+ol.big li::before { content: counter(s); position: absolute; left: 0; top: 1.4mm; width: 8.5mm; height: 8.5mm; border-radius: 50%; background: var(--ink); color: #fff;
+                    font-weight: 700; font-size: 13pt; text-align: center; line-height: 8.5mm; }
+ol.big li small { display: block; font-size: 10.5pt; color: var(--muted); }
+.remember { margin-top: 4mm; border: 2px solid var(--warn); border-radius: 2mm; padding: 2.5mm 4mm; }
+.remember h3 { margin: 0 0 1mm; color: var(--warn); }
+.remember ul { margin: 0; padding-left: 5mm; }
+.remember li { margin: 0.6mm 0; }
+
+/* เนื้อหา */
+.split { display: grid; grid-template-columns: 1fr 52mm; gap: 6mm; align-items: start; }
+.shot { width: 100%; border: 1px solid #999; border-radius: 2mm; display: block; }
+.shot-wide { width: 76%; margin-left: auto !important; margin-right: auto !important; border: 1px solid #999; border-radius: 1.5mm; display: block; margin: 2mm 0 1mm; }
+figure { margin: 0; break-inside: avoid; }
+figcaption { font-size: 9.5pt; color: var(--muted); text-align: center; margin-top: 1mm; }
+ol.steps { padding-left: 6mm; margin: 0 0 2mm; }
+ol.steps li { margin: 1.2mm 0; }
+ul { padding-left: 5mm; margin: 0 0 2mm; }
+li { margin: 0.8mm 0; }
+table { width: 100%; border-collapse: collapse; margin: 1.5mm 0 3mm; font-size: 11.5pt; break-inside: avoid; }
+th, td { border: 1px solid var(--line); padding: 1.4mm 2.2mm; text-align: left; vertical-align: top; }
+th { background: var(--soft); font-weight: 700; }
+.note { border-left: 4px solid var(--accent); background: var(--soft); padding: 2mm 3.5mm; margin: 2mm 0 3mm; font-size: 11.5pt; }
+.warn { border-left-color: var(--warn); }
+.tag { display: inline-block; font-size: 10pt; font-weight: 700; padding: 0 2mm; border-radius: 1mm; border: 1px solid; }
+.tag.red { color: #a40000; border-color: #a40000; }
+.tag.orange { color: var(--warn); border-color: var(--warn); }
+.dd { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin-top: 2mm; }
+.dd > div { border: 1.5px solid var(--line); border-radius: 2mm; padding: 2.5mm 4mm; }
+.dd h3 { margin: 0 0 1.5mm; }
+.dd .do h3 { color: #1d6b2a; } .dd .dont h3 { color: #a40000; }
+.sign { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; margin-top: 8mm; font-size: 11pt; }
+.sign div { border-top: 1px dotted #333; padding-top: 1.5mm; text-align: center; }
+
+/* ช่องติ๊ก (วาดด้วย CSS — ไม่พึ่งฟอนต์) */
+.cb { display: inline-block; width: 4mm; height: 4mm; border: 1.5px solid #333; border-radius: 0.6mm; vertical-align: -0.6mm; }
+td.cbcol { width: 9mm; text-align: center; }
+.shot-mid { width: 76%; display: block; margin: 2mm auto 1mm; border: 1px solid #999; border-radius: 1.5mm; }
+.shot-full { width: 100%; display: block; margin: 2mm 0 1mm; border: 1px solid #999; border-radius: 1.5mm; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.kpi { border: 1.5px solid var(--line); border-radius: 2mm; padding: 2.5mm 3.5mm; break-inside: avoid; }
+.kpi h3 { margin: 0 0 1mm; font-size: 12.5pt; }
+.kpi p { margin: 0; font-size: 11pt; }

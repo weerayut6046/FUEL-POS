@@ -1,0 +1,105 @@
+# ระบบบริหารจัดการปั๊มน้ำมัน (SaaS) — ติดตั้งบนเซิร์ฟเวอร์เครื่องเดียว
+#
+#   cd deploy
+#   cp .env.example .env   # แล้วแก้ค่า
+#   docker compose up -d --build
+#
+# บริการ:
+#   db      PostgreSQL 16 (ข้อมูลอยู่ใน volume db-data)
+#   api     ระบบหลังบ้าน — รัน migration อัตโนมัติก่อนเริ่ม
+#   backup  สำรองข้อมูลทุกวัน (pg_dump) เก็บใน volume backups และอัปโหลดขึ้น S3 ถ้าตั้งค่า
+#   web     Caddy: HTTPS อัตโนมัติ + แอปเว็บ + ส่งต่อ /api ไปยัง api
+
+name: fuel-saas
+
+x-api-env: &api-env
+  TZ: Asia/Bangkok
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_REGION: ${S3_REGION:-ap-southeast-1}
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-}
+  S3_SSE: ${S3_SSE:-}
+
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?ต้องตั้ง POSTGRES_PASSWORD ใน .env}
+      FUEL_OWNER_PASSWORD: ${FUEL_OWNER_PASSWORD:?ต้องตั้ง FUEL_OWNER_PASSWORD ใน .env}
+      FUEL_APP_PASSWORD: ${FUEL_APP_PASSWORD:?ต้องตั้ง FUEL_APP_PASSWORD ใน .env}
+      TZ: Asia/Bangkok
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/init-roles.sh:/docker-entrypoint-initdb.d/10-init-roles.sh:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d fuel_saas']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    image: ${API_IMAGE:-fuel-saas-api:latest}
+    build:
+      context: ..
+      dockerfile: apps/cloud-api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *api-env
+      DATABASE_URL: postgres://fuel_app:${FUEL_APP_PASSWORD}@db:5432/fuel_saas
+      MIGRATION_DATABASE_URL: postgres://fuel_owner:${FUEL_OWNER_PASSWORD}@db:5432/fuel_saas
+      PHOTO_STORAGE: ${PHOTO_STORAGE:-local}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://${DOMAIN:-localhost}}
+      LINE_CHANNEL_ACCESS_TOKEN: ${LINE_CHANNEL_ACCESS_TOKEN:-}
+      LINE_CHANNEL_SECRET: ${LINE_CHANNEL_SECRET:-}
+    volumes:
+      - photos:/data/photos
+
+  backup:
+    image: ${API_IMAGE:-fuel-saas-api:latest}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ['node', 'dist/scripts/backup.js', '--daemon']
+    healthcheck:
+      disable: true
+    environment:
+      <<: *api-env
+      BACKUP_DATABASE_URL: postgres://fuel_owner:${FUEL_OWNER_PASSWORD}@db:5432/fuel_saas
+      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-backups/}
+      BACKUP_TO_S3: ${BACKUP_TO_S3:-true}
+    volumes:
+      - backups:/data/backups
+
+  web:
+    image: ${WEB_IMAGE:-fuel-saas-web:latest}
+    build:
+      context: ..
+      dockerfile: apps/station_app/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-${DOMAIN:?ต้องตั้ง DOMAIN ใน .env}}
+    ports:
+      - '${HTTP_PORT:-80}:80'
+      - '${HTTPS_PORT:-443}:443'
+      - '${HTTPS_PORT:-443}:443/udp'
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db-data:
+  photos:
+  backups:
+  caddy-data:
+  caddy-config:
