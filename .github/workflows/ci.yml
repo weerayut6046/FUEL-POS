@@ -62,11 +62,17 @@ jobs:
         run: npm ci
 
       # pg_dump ต้องเวอร์ชันเดียวกับฐานข้อมูล (16) — รุ่นใหม่กว่าใส่คำสั่งที่ PostgreSQL 16 ไม่รู้จัก
+      # เครื่อง CI ไม่มีแพ็กเกจ postgresql-client-16 แล้ว → เรียกจาก image postgres:16
+      # (image เดียวกับฐานข้อมูลและ image ใช้งานจริง) ไฟล์สำรองของชุดทดสอบอยู่ใน /tmp
       - name: เครื่องมือสำรองข้อมูล (pg_dump 16)
         run: |
-          sudo apt-get install -y --no-install-recommends postgresql-client-16 >/dev/null
-          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
-          /usr/lib/postgresql/16/bin/pg_dump --version
+          mkdir -p "$RUNNER_TEMP/pg16"
+          for b in pg_dump pg_restore psql; do
+            printf '#!/bin/sh\nexec docker run --rm -i --network host -u "$(id -u):$(id -g)" -v /tmp:/tmp -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE postgres:16 %s "$@"\n' "$b" > "$RUNNER_TEMP/pg16/$b"
+            chmod +x "$RUNNER_TEMP/pg16/$b"
+          done
+          echo "$RUNNER_TEMP/pg16" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/pg16/pg_dump" --version
 
       # ชุดทดสอบรวมการยืนยันว่าลูกค้ารายหนึ่งมองไม่เห็นข้อมูลอีกราย (RLS) และซ้อมกู้ข้อมูล
       - name: รันชุดทดสอบ
