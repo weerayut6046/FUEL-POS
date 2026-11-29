@@ -61,8 +61,12 @@ jobs:
       - name: ติดตั้งไลบรารี
         run: npm ci
 
-      - name: เครื่องมือสำรองข้อมูล (pg_dump)
-        run: pg_dump --version
+      # pg_dump ต้องเวอร์ชันเดียวกับฐานข้อมูล (16) — รุ่นใหม่กว่าใส่คำสั่งที่ PostgreSQL 16 ไม่รู้จัก
+      - name: เครื่องมือสำรองข้อมูล (pg_dump 16)
+        run: |
+          sudo apt-get install -y --no-install-recommends postgresql-client-16 >/dev/null
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+          /usr/lib/postgresql/16/bin/pg_dump --version
 
       # ชุดทดสอบรวมการยืนยันว่าลูกค้ารายหนึ่งมองไม่เห็นข้อมูลอีกราย (RLS) และซ้อมกู้ข้อมูล
       - name: รันชุดทดสอบ
@@ -133,7 +137,8 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          # Android lint ใน Gradle ต้องใช้ API ของ Java 21
+          java-version: '21'
 
       - uses: subosito/flutter-action@v2
         with:
